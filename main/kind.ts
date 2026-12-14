@@ -107,8 +107,9 @@ export function registerBooklet(host: MainHost): void {
     // What it reads is built again only for a change of its own file or the person's Rebuild: a booklet is no hurry.
     reads: async (item, { signal }): Promise<Reads> => {
       const read = await bookletOf(item, signal)
-      if (!read.ok) throw new Error(`${item.id}'s ${FILE}: ${read.problems[0]}`)
-      return { items: read.booklet.reads, onChange: 'wait' }
+      // A file that cannot be read names nothing: the host then builds it and the build says every problem (a throw here would
+      // show the first alone, and no build would run). Once the file is fixed the host asks again.
+      return { items: read.ok ? read.booklet.reads : [], onChange: 'wait' }
     },
     build: (item, ctx) => buildBooklet(host, item, ctx),
     // What the card says is pulled: the host asks after each build, and at the open of the project.

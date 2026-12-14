@@ -57,9 +57,29 @@ describe('the kind', () => {
     expect(await kind.reads!(item, { project: t.project, signal: new AbortController().signal })).toEqual({ items: ['a', 'b'], onChange: 'wait' })
   })
 
-  test('reads throws the first problem of a bad file, in words', async () => {
-    const { kind, item } = setup('{"title": 3}')
-    await expect(kind.reads!(item, { project: t.project, signal: new AbortController().signal })).rejects.toThrow(/^guide's booklet\.json: title must be/)
+  test('reads of a file that cannot be read names no item and waits, so that the build says every problem', async () => {
+    for (const file of ['{"title": 3}', '{not json', undefined]) {
+      const { kind, item } = setup(file ?? { format: 1, title: 'Lamp', reads: ['a', 'b'], lines: [], steps: [] })
+      if (file === undefined) (await import('node:fs')).rmSync(join(item.dir, 'booklet.json'))
+      expect(await kind.reads!(item, { project: t.project, signal: new AbortController().signal })).toEqual({ items: [], onChange: 'wait' })
+      t.cleanup()
+    }
+  })
+
+  test('as the host runs it, reads then build: an unreadable file shows every problem, not the first', async () => {
+    const { kind, item } = setup({ format: 1, title: 3, reads: Array.from({ length: 17 }, (_, i) => `i${i}`), lines: [{ key: 'k', count: '2' }], bogus: true, steps: [{ title: 'x', uses: [1] }] })
+    const asked = await kind.reads!(item, { project: t.project, signal: new AbortController().signal })
+    // The host builds an item whose `reads` answered, handing it the good build of each item it named.
+    const reads = Object.fromEntries(asked.items.map((id) => [id, { number: 1, out: '' }]))
+    const answer = await build(kind, item, contextOf(1, reads))
+    expect(answer.ok).toBe(false)
+    const messages = answer.problems!.map((p) => p.message)
+    expect(messages.length).toBeGreaterThanOrEqual(5)
+    expect(messages.join('\n')).toMatch(/title must be/)
+    expect(messages.join('\n')).toMatch(/reads must name at most 16 items/)
+    expect(messages.join('\n')).toMatch(/lines\[0\]\.count must be/)
+    expect(messages.join('\n')).toMatch(/bogus is not known/)
+    expect(messages.join('\n')).toMatch(/steps\[0\]\.uses\[0\]/)
   })
 })
 
