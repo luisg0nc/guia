@@ -1,0 +1,372 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { stageFor } from '../shared/stage'
+import { activate } from './index'
+import { resetShown } from './page'
+import { ITEM, pageData, SHA, uiRig, viewContext } from './testUi'
+
+type Rig = ReturnType<typeof uiRig>
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+beforeEach(resetShown)
+
+async function mounted(rig: Rig = uiRig(), view = 'booklet/steps') {
+  activate(rig.host)
+  const el = document.createElement('div')
+  document.body.append(el)
+  const unmount = rig.views.get(view)!.mount(el, viewContext())
+  await vi.waitFor(() => expect(rig.of('booklet').length).toBeGreaterThan(0))
+  await flush()
+  return { el, rig, unmount }
+}
+
+const button = (el: ParentNode, name: string | RegExp): HTMLButtonElement => {
+  const found = [...el.querySelectorAll('button')].find((one) => (typeof name === 'string' ? one.textContent === name : name.test(one.textContent ?? '')))
+  if (!found) throw new Error(`No button ${String(name)}`)
+  return found
+}
+const row = (el: ParentNode, id: string): HTMLElement => el.querySelector(`.guia-row[data-id="${id}"]`)!
+const foot = (el: HTMLElement): string => el.querySelector('.guia-foot-title')!.textContent!
+const status = (el: HTMLElement): string => el.querySelector('[role="status"]')!.textContent!
+
+describe('the steps view', () => {
+  it('says how much is in hand, with the lines grouped', async () => {
+    const { el } = await mounted()
+    expect(el.querySelector('.guia-head')!.textContent).toBe('What you need1 of 3 in hand')
+    expect([...el.querySelectorAll('h4.guia-grp')].map((h) => h.textContent)).toEqual(['To buy', 'To make'])
+    expect(row(el, 'motor').querySelector('.guia-tick')!.getAttribute('aria-checked')).toBe('true')
+    expect(row(el, 'screw').querySelector('.guia-tick')!.getAttribute('aria-checked')).toBe('false')
+    expect(row(el, 'motor').querySelector('.guia-qty')!.textContent).toBe('2×')
+    expect(row(el, 'screw').textContent).toContain('C50506')
+  })
+
+  it("lights the step's lines, and others as the step changes", async () => {
+    const { el } = await mounted()
+    const lit = (): string[] => [...el.querySelectorAll('.guia-row[data-lit]')].map((one) => (one as HTMLElement).dataset.id!)
+    expect(lit()).toEqual(['chassis'])
+    button(el, 'Done, next step').click()
+    expect(lit()).toEqual(['motor'])
+  })
+
+  it('shows the pegs, the one on show named, and goes to a step by its peg', async () => {
+    const { el } = await mounted()
+    const pegs = [...el.querySelectorAll('button.guia-peg')]
+    expect(pegs.map((p) => p.getAttribute('aria-label'))).toEqual(['Step 1: Print the chassis', 'Step 2: Motors into the mounts'])
+    expect(pegs[0]!.getAttribute('aria-current')).toBe('step')
+    ;(pegs[1] as HTMLButtonElement).click()
+    expect(foot(el)).toBe('2 · Motors into the mounts')
+    expect(el.querySelectorAll('button.guia-peg')[1]!.getAttribute('aria-current')).toBe('step')
+  })
+
+  it('stages the first step once, and sets the stage for each step', async () => {
+    const { el, rig } = await mounted()
+    const data = pageData()
+    expect(rig.staged).toHaveLength(1)
+    expect(rig.staged[0]!.stage).toEqual(stageFor(data.steps, 0, data.list!.lines))
+    button(el, 'Done, next step').click()
+    expect(rig.staged).toHaveLength(1)
+    expect(rig.staged[0]!.sets.at(-1)).toEqual(stageFor(data.steps, 1, data.list!.lines))
+    expect(foot(el)).toBe('2 · Motors into the mounts')
+    expect(el.querySelector('.guia-foot-words')!.textContent).toBe('Shaft outward.')
+  })
+
+  it("puts the camera a step keeps in place", async () => {
+    const rig = uiRig()
+    rig.data.steps[1]!.camera = { position: [1, 2, 3], target: [4, 5, 6] }
+    const { el } = await mounted(rig)
+    expect(rig.staged[0]!.cameras).toEqual([])
+    button(el, 'Done, next step').click()
+    expect(rig.staged[0]!.cameras).toEqual([{ position: [1, 2, 3], target: [4, 5, 6] }])
+  })
+
+  it('goes back and on with the arrow keys, but not from a field', async () => {
+    const { el } = await mounted()
+    const key = (target: Element, name: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+    key(el.querySelector('.guia-ban')!, 'ArrowRight')
+    expect(foot(el)).toBe('2 · Motors into the mounts')
+    key(el.querySelector('.guia-ban')!, 'ArrowLeft')
+    expect(foot(el)).toBe('1 · Print the chassis')
+    button(el, 'Edit step').click()
+    const field = el.querySelector('input.guia-step-title')!
+    key(field, 'ArrowRight')
+    expect(el.querySelectorAll('button.guia-peg')[0]!.getAttribute('aria-current')).toBe('step')
+  })
+
+  it('keeps the step on show for the run, and clamps it to the steps', async () => {
+    const first = await mounted()
+    button(first.el, 'Done, next step').click()
+    first.unmount()
+    const again = await mounted(uiRig())
+    expect(foot(again.el)).toBe('2 · Motors into the mounts')
+    again.unmount()
+    const short = uiRig()
+    short.data.steps = short.data.steps.slice(0, 1)
+    expect(foot((await mounted(short)).el)).toBe('1 · Print the chassis')
+  })
+
+  it('disables Back on the first step and reads Last step, disabled, on the last', async () => {
+    const { el } = await mounted()
+    expect(button(el, 'Back').disabled).toBe(true)
+    button(el, 'Done, next step').click()
+    expect(button(el, 'Back').disabled).toBe(false)
+    expect(button(el, 'Last step').disabled).toBe(true)
+    expect(el.textContent).not.toContain('Done, next step')
+  })
+
+  it('presses a tick, asks for it and draws what the main side answers', async () => {
+    const { el, rig } = await mounted()
+    ;(row(el, 'screw').querySelector('.guia-tick') as HTMLButtonElement).click()
+    expect(rig.of('tick')).toEqual([{ item: ITEM, line: 'screw', on: true }])
+    await vi.waitFor(() => expect(el.querySelector('.guia-head')!.textContent).toContain('2 of 3 in hand'))
+    ;(row(el, 'motor').querySelector('.guia-tick') as HTMLButtonElement).click()
+    expect(rig.of('tick')[1]).toEqual({ item: ITEM, line: 'motor', on: false })
+  })
+
+  it('says a tick that fell behind its line, unticked', async () => {
+    const rig = uiRig()
+    rig.data.list!.lines[0]!.count = 4
+    const { el } = await mounted(rig)
+    expect(row(el, 'motor').textContent).toContain('had 2, needs 4')
+    expect(row(el, 'motor').querySelector('.guia-tick')!.getAttribute('aria-checked')).toBe('false')
+    expect(el.querySelector('.guia-head')!.textContent).toContain('0 of 3 in hand')
+  })
+
+  it('says what is out of date, with Rebuild, which asks for one', async () => {
+    const rig = uiRig()
+    rig.state = { ...rig.state, behind: ['chassis', 'motor-mount'] }
+    const { el } = await mounted(rig)
+    await vi.waitFor(() => expect(el.textContent).toContain('Out of date: chassis, motor-mount built since.'))
+    button(el, 'Rebuild').click()
+    expect(rig.of('rebuild')).toEqual([{ item: ITEM }])
+  })
+
+  it('reads the page again when a new good build arrives, and not for the one it has', async () => {
+    const rig = uiRig()
+    const { el } = await mounted(rig)
+    await flush()
+    expect(rig.of('booklet')).toHaveLength(1)
+    rig.stand({ status: 'building', number: 4 })
+    expect(rig.of('booklet')).toHaveLength(1)
+    rig.data = pageData({ build: 4, steps: [...pageData().steps, { ...pageData().steps[0]!, number: 3, title: 'Wheels' }] })
+    rig.stand({ status: 'ok', number: 4 })
+    await vi.waitFor(() => expect(el.querySelectorAll('button.guia-peg')).toHaveLength(3))
+    expect(rig.of('booklet')).toHaveLength(2)
+  })
+
+  it('keeps the angle: an edit of the step with the camera the view gave', async () => {
+    const { el, rig } = await mounted()
+    button(el, 'Keep this angle').click()
+    expect(rig.of('edit')).toEqual([{ item: ITEM, was: SHA, edit: { op: 'camera', index: 0, camera: rig.camera } }])
+  })
+
+  it('asks for an edit inside the press, with no wait before it', async () => {
+    const { el, rig } = await mounted()
+    button(el, 'More').click()
+    button(el, 'Move later').click()
+    expect(rig.of('edit')).toEqual([{ item: ITEM, was: SHA, edit: { op: 'move', index: 0, to: 1 } }])
+  })
+
+  it('shows the words of a refused edit, and reads the page again', async () => {
+    const rig = uiRig()
+    rig.handlers.edit = () => {
+      throw new Error('booklet.json changed since the page read it. The page shows it again.')
+    }
+    const { el } = await mounted(rig)
+    await flush()
+    const before = rig.of('booklet').length
+    button(el, 'Keep this angle').click()
+    await vi.waitFor(() => expect(status(el)).toBe('booklet.json changed since the page read it. The page shows it again.'))
+    await vi.waitFor(() => expect(rig.of('booklet').length).toBe(before + 1))
+  })
+
+  it('reads the page again after an edit that went through, and says nothing', async () => {
+    const { el, rig } = await mounted()
+    await flush()
+    const before = rig.of('booklet').length
+    button(el, 'Keep this angle').click()
+    await vi.waitFor(() => expect(rig.of('booklet').length).toBe(before + 1))
+    expect(status(el)).toBe('')
+  })
+
+  it('edits the title and words of a step, and leaves them alone on Cancel', async () => {
+    const { el, rig } = await mounted()
+    button(el, 'Edit step').click()
+    const [title, words] = [el.querySelector('input.guia-step-title') as HTMLInputElement, el.querySelector('textarea.guia-step-words') as HTMLTextAreaElement]
+    expect(title.value).toBe('Print the chassis')
+    expect(words.value).toBe('Flat on the bed.')
+    button(el, 'Cancel').click()
+    expect(el.querySelector('input.guia-step-title')).toBeNull()
+    button(el, 'Edit step').click()
+    ;(el.querySelector('input.guia-step-title') as HTMLInputElement).value = 'Print the base'
+    ;(el.querySelector('textarea.guia-step-words') as HTMLTextAreaElement).value = 'Face down.'
+    button(el, 'Save').click()
+    expect(rig.of('edit')).toEqual([{ item: ITEM, was: SHA, edit: { op: 'step', index: 0, title: 'Print the base', words: 'Face down.' } }])
+  })
+
+  it('moves, adds after and removes a step, the removal after a question', async () => {
+    const { el, rig } = await mounted()
+    button(el, 'More').click()
+    expect(button(el, 'Move earlier').disabled).toBe(true)
+    button(el, 'Add a step after').click()
+    expect(rig.of('edit')[0].edit).toEqual({ op: 'add', after: 0, title: 'New step', words: '' })
+    await flush()
+    button(el, 'More').click()
+    button(el, 'Remove step').click()
+    expect(rig.of('edit')).toHaveLength(1)
+    expect(el.textContent).toContain('Remove step 2? ')
+    button(el, 'Keep').click()
+    expect(el.textContent).not.toContain('Remove step 2? ')
+    button(el, 'More').click()
+    button(el, 'Remove step').click()
+    button(el, 'Remove').click()
+    expect(rig.of('edit')[1].edit).toEqual({ op: 'remove', index: 1 })
+  })
+
+  it('says there are no steps, and adds the first one', async () => {
+    const rig = uiRig()
+    rig.data.steps = []
+    const { el } = await mounted(rig)
+    expect(el.textContent).toContain('No steps yet. Ask Claude to write them, or add one.')
+    expect(rig.staged).toHaveLength(0)
+    button(el, 'Add a step').click()
+    expect(rig.of('edit')).toEqual([{ item: ITEM, was: SHA, edit: { op: 'add', after: -1, title: 'New step', words: '' } }])
+  })
+
+  it('says Not built yet with no good build', async () => {
+    const rig = uiRig()
+    rig.data = pageData({ build: null, list: null, steps: [] })
+    const { el } = await mounted(rig)
+    expect(el.textContent).toContain('Not built yet.')
+    expect(el.querySelector('.guia-row')).toBeNull()
+    expect(el.querySelector('button.guia-peg')).toBeNull()
+  })
+
+  it("says in words why the booklet cannot be changed, and offers no change", async () => {
+    const rig = uiRig()
+    rig.data.source = { problem: 'Changing the booklet here needs a MOLDA whose SDK is 1.3 or later.' }
+    const { el } = await mounted(rig)
+    expect(status(el)).toBe('Changing the booklet here needs a MOLDA whose SDK is 1.3 or later.')
+    expect(button(el, 'Keep this angle').disabled).toBe(true)
+    expect(button(el, 'Edit step').disabled).toBe(true)
+    button(el, 'Keep this angle').click()
+    expect(rig.of('edit')).toEqual([])
+  })
+
+  it('holds edits of steps while a build runs, since the step numbers are not the file as it is now', async () => {
+    const { el, rig } = await mounted()
+    rig.stand({ status: 'pending', number: null })
+    expect(button(el, 'Keep this angle').disabled).toBe(true)
+    rig.stand({ status: 'ok', number: 3 })
+    expect(button(el, 'Keep this angle').disabled).toBe(false)
+  })
+
+  it('says it cannot show the steps in 3D where the host has no staged view', async () => {
+    const rig = uiRig()
+    activate(rig.host)
+    rig.withoutStage()
+    const el = document.createElement('div')
+    rig.views.get('booklet/steps')!.mount(el, viewContext())
+    await vi.waitFor(() => expect(el.textContent).toContain('This MOLDA cannot show the steps in 3D.'))
+    expect(foot(el)).toBe('1 · Print the chassis')
+  })
+
+  it('says why the page cannot be read', async () => {
+    const rig = uiRig()
+    rig.handlers.booklet = () => {
+      throw new Error('booklet is not a booklet')
+    }
+    const { el } = await mounted(rig)
+    await vi.waitFor(() => expect(el.textContent).toContain('booklet is not a booklet'))
+  })
+
+  it('goes narrow under 720 px', async () => {
+    let observed: ((entries: Array<{ contentRect: { width: number } }>) => void) | undefined
+    let disconnected = false
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: typeof observed) {
+          observed = fn
+        }
+        observe() {}
+        disconnect() {
+          disconnected = true
+        }
+      }
+    )
+    const { el, unmount } = await mounted()
+    const ban = el.querySelector('.guia-ban')!
+    observed!([{ contentRect: { width: 600 } }])
+    expect(ban.classList.contains('guia-narrow')).toBe(true)
+    observed!([{ contentRect: { width: 900 } }])
+    expect(ban.classList.contains('guia-narrow')).toBe(false)
+    unmount()
+    expect(disconnected).toBe(true)
+    vi.unstubAllGlobals()
+  })
+
+  it('disposes the staged view and stops listening at the unmount', async () => {
+    const { rig, unmount, el } = await mounted()
+    await vi.waitFor(() => expect(rig.listening()).toBe(1))
+    expect(rig.staged[0]!.hearing).toBe(0)
+    unmount()
+    expect(rig.staged[0]!.disposed).toBe(true)
+    expect(rig.listening()).toBe(0)
+    expect(el.textContent).toBe('')
+  })
+
+  it('draws nothing after the unmount, for a call that was still on its way', async () => {
+    const rig = uiRig()
+    let answer!: (data: unknown) => void
+    rig.handlers.booklet = () => new Promise((resolve) => (answer = resolve)) as never
+    activate(rig.host)
+    const el = document.createElement('div')
+    const unmount = rig.views.get('booklet/steps')!.mount(el, viewContext())
+    unmount()
+    answer(pageData())
+    await flush()
+    expect(rig.staged).toHaveLength(0)
+    expect(el.textContent).toBe('')
+  })
+})
+
+describe('the list view', () => {
+  it('draws the list alone, with no pegs, no stage and no lit rows', async () => {
+    const { el, rig } = await mounted(uiRig(), 'booklet/list')
+    expect(el.querySelector('.guia-head')!.textContent).toContain('1 of 3 in hand')
+    expect(el.querySelector('.guia-peg')).toBeNull()
+    expect(el.querySelector('.guia-row[data-lit]')).toBeNull()
+    expect(rig.staged).toHaveLength(0)
+    ;(row(el, 'screw').querySelector('.guia-tick') as HTMLButtonElement).click()
+    expect(rig.of('tick')).toEqual([{ item: ITEM, line: 'screw', on: true }])
+  })
+
+  it('says Not built yet with no good build, and stops listening at the unmount', async () => {
+    const rig = uiRig()
+    rig.data = pageData({ build: null, list: null, steps: [] })
+    const { el, unmount } = await mounted(rig, 'booklet/list')
+    expect(el.textContent).toContain('Not built yet.')
+    unmount()
+    expect(rig.listening()).toBe(0)
+  })
+})
+
+describe('the sheets', () => {
+  it('use the SDK theme tokens and their own properties alone, with no colour of their own', async () => {
+    const { THEME_TOKENS } = await import('@molda/sdk/ui')
+    const { PAGE_CSS, LIST_CSS } = await import('./css')
+    const css = LIST_CSS + PAGE_CSS
+    for (const [, token] of css.matchAll(/var\((--[a-z0-9-]+)\)/g)) expect([...THEME_TOKENS, '--guia-name']).toContain(token)
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i)
+    expect(css).not.toContain('—')
+    for (const [, name] of css.matchAll(/\.([a-z][\w-]*)/g)) expect(name).toMatch(/^(guia-|molda-)/)
+  })
+
+  it('never use the accent as text or a line', async () => {
+    const { PAGE_CSS, LIST_CSS } = await import('./css')
+    for (const [, rule] of (LIST_CSS + PAGE_CSS).matchAll(/\{([^}]*)\}/g)) {
+      expect(rule).not.toMatch(/(^|[;\s])color:\s*var\(--accent\)/)
+      expect(rule).not.toMatch(/border[\w-]*:[^;]*var\(--accent\)/)
+    }
+  })
+})
