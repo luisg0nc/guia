@@ -19,8 +19,7 @@ export const LIST_CSS = `
 .guia-root button { white-space: nowrap; }
 .guia-mono { font-family: var(--font-mono); }
 .guia-list {
-  /* The app's view tools stand over the left 60px of a view: nothing that is pressed is there. */
-  padding: 14px 14px 20px 60px;
+  padding: 14px 14px 20px;
   background: var(--surface);
   border-right: 1px solid var(--line);
   overflow: auto;

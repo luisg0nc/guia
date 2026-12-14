@@ -40,10 +40,6 @@ itself over a stand-in host, the tools, the prompt's line and the export's HTML 
 
 ## Waiting on MOLDA
 
-MOLDA is to stop drawing its Select and Pin bar over the views of a kind that draws nothing. When that lands, take out
-the 60 px left padding of the list column (`padding: 14px 14px 20px 60px` in the `.guia-list` rule of `ui/css.ts`, and
-the comment above it) and check both views, the list and the steps, by eye.
-
 `node scripts/community/workflows.test.mjs <this folder>`, run from MOLDA's repository, holds what every toolkit's
 workflows must be. It asks for two things that a toolkit with no engine does not have, so these tests fail here and are
 left as they are:

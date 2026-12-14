@@ -563,9 +563,10 @@ describe('the sheets', () => {
     for (const [, name] of css.matchAll(/\.([a-z][\w-]*)/g)) expect(name).toMatch(/^(guia-|molda-)/)
   })
 
-  it('keep the list clear of the app\'s view tools: nothing pressable in the leftmost 60px', async () => {
+  it('give the list an even gutter: the app draws no view tools over a kind that draws nothing', async () => {
     const { LIST_CSS } = await import('./css')
-    expect(LIST_CSS).toMatch(/\.guia-list \{[^}]*padding: 14px 14px 20px 60px;/)
+    expect(LIST_CSS).toMatch(/\.guia-list \{[^}]*padding: 14px 14px 20px;/)
+    expect(LIST_CSS).not.toMatch(/60px/)
     expect(LIST_CSS).toMatch(/\.guia-list \{[^}]*background: var\(--surface\)/)
   })
 
