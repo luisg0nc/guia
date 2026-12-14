@@ -97,6 +97,13 @@ describe('make', () => {
     )
   })
 
+  test('says one step and one thing in the singular', async () => {
+    const { def, item, build } = setup([STEPS[0]!])
+    writeFileSync(join(build.out, 'list.json'), JSON.stringify({ ...LIST, lines: [LIST.lines[0]!] }))
+    const { answer } = await make(def, item, build)
+    expect(answer.verdict).toBe('Wrote the booklet: 1 step, 1 thing.')
+  })
+
   test('reads the ticks as they are now', async () => {
     const { def, item, build } = setup()
     await writeTicks(t.host, t.project, 'guide', { bolt: { count: 4, at: 'x' } })

@@ -2,6 +2,7 @@
 // and the list as a CSV. Pure: the main side reads the build and the ticks, takes the pictures and hands them in.
 // The colours are the mock's light ones, written here: the page is no part of the app, so it has no app tokens.
 
+import { plural } from './merge'
 import { litLines } from './stage'
 import { countWords, tickOf } from './ticks'
 import type { Group, ListLine, Step, Ticks } from './types'
@@ -93,7 +94,7 @@ function listPage(input: BookletInput): string {
     return [`<h2>${heading}</h2><table>${rows.join('')}</table>`]
   })
   const n = input.steps.length
-  return `<section class="page list"><h1>What you need</h1><div class="sub">${esc(input.title)} · ${n} ${n === 1 ? 'step' : 'steps'}</div>${groups.join('')}</section>`
+  return `<section class="page list"><h1>What you need</h1><div class="sub">${esc(input.title)} · ${plural(n, 'step')}</div>${groups.join('')}</section>`
 }
 
 function stepPage(input: BookletInput, index: number, before: Set<string>): string {

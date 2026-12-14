@@ -4,6 +4,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BuildProblem, MainHost } from '@molda/sdk'
+import { verdictOf } from '../shared/merge'
 import { bookletHtml, listCsv, type PagePicture } from '../shared/printed'
 import { stageFor } from '../shared/stage'
 import { readList, readSteps, readTicks } from './files'
@@ -66,7 +67,7 @@ export function registerExport(host: MainHost): void {
       await writeFile(join(out, 'booklet.html'), bookletHtml({ title: list.title, lines: list.lines, steps, ticks, pictures, fonts }), { signal })
       await writeFile(join(out, 'list.csv'), listCsv(list.lines, ticks), { signal })
       return {
-        verdict: `Wrote the booklet: ${steps.length} steps, ${list.lines.length} things.`,
+        verdict: `Wrote the booklet: ${verdictOf(steps.length, list.lines.length, '')}.`,
         files: ['booklet.html', 'list.csv'],
         ...(problems.length > 0 ? { problems } : {})
       }

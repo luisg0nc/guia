@@ -134,9 +134,12 @@ export function changeWords(c: { added: number; gone: number; counts: number }):
   return parts.join(', ')
 }
 
+/** `1 step`, `5 steps`: the noun in the singular for exactly one. */
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
 /** A build's verdict: `5 steps, 23 things`, then the change after a semicolon when there is one. */
 export function verdictOf(steps: number, things: number, change: string): string {
-  const base = `${steps} ${steps === 1 ? 'step' : 'steps'}, ${things} ${things === 1 ? 'thing' : 'things'}`
+  const base = `${plural(steps, 'step')}, ${plural(things, 'thing')}`
   return change === '' ? base : `${base}; ${change}`
 }
 
