@@ -50,6 +50,8 @@ export function stepsView(host: UiHost): ViewDef {
       let staged: StagedView | null = null
       /** What the staged view shows now: the build and the step. */
       let stagedAt = ''
+      /** The step the staged view was last given. */
+      let stagedStep = -1
       let viewProblem = ''
       const form = { editing: false, menu: false, removing: false, typed: {} as Record<string, string> }
       let stopped = false
@@ -68,12 +70,18 @@ export function stepsView(host: UiHost): ViewDef {
         const camera: StageCamera | undefined = steps[i]?.camera
         viewProblem = ''
         try {
-          if (!staged) staged = host.scene.stage!(stageEl, next, { camera })
-          else {
+          if (staged && (camera || stagedStep === i)) {
+            // Another build of the same step, or a step with its own angle: the view stays and is handed the stage.
             staged.set(next)
             if (camera) staged.camera.set(camera)
+          } else {
+            // A first view, or a step that keeps no angle: a new view, so that the app frames what this step stages.
+            staged?.dispose()
+            staged = null
+            staged = host.scene.stage!(stageEl, next, camera ? { camera } : undefined)
           }
           stagedAt = at
+          stagedStep = i
         } catch (e) {
           viewProblem = wordsOf(e)
         }

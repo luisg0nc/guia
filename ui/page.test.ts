@@ -58,25 +58,43 @@ describe('the steps view', () => {
     expect(el.querySelectorAll('button.guia-peg')[1]!.getAttribute('aria-current')).toBe('step')
   })
 
-  it('stages the first step once, and sets the stage for each step', async () => {
-    const { el, rig } = await mounted()
+  it('stages the first step, and sets the stage on the same view when the next step keeps a camera', async () => {
+    const rig = uiRig()
+    rig.data.steps[1]!.camera = { position: [1, 2, 3], target: [4, 5, 6] }
+    const { el } = await mounted(rig)
     const data = pageData()
     expect(rig.staged).toHaveLength(1)
     expect(rig.staged[0]!.stage).toEqual(stageFor(data.steps, 0, data.list!.lines))
     button(el, 'Done, next step').click()
     expect(rig.staged).toHaveLength(1)
+    expect(rig.staged[0]!.disposed).toBe(false)
     expect(rig.staged[0]!.sets.at(-1)).toEqual(stageFor(data.steps, 1, data.list!.lines))
+    expect(rig.staged[0]!.cameras).toEqual([{ position: [1, 2, 3], target: [4, 5, 6] }])
     expect(foot(el)).toBe('2 · Motors into the mounts')
     expect(el.querySelector('.guia-foot-words')!.textContent).toBe('Shaft outward.')
   })
 
-  it("puts the camera a step keeps in place", async () => {
-    const rig = uiRig()
-    rig.data.steps[1]!.camera = { position: [1, 2, 3], target: [4, 5, 6] }
-    const { el } = await mounted(rig)
-    expect(rig.staged[0]!.cameras).toEqual([])
+  it('makes a new view with no camera for a step that keeps none, so the app frames it', async () => {
+    const { el, rig } = await mounted()
+    const data = pageData()
+    expect(rig.staged[0]!.options?.camera).toBeUndefined()
     button(el, 'Done, next step').click()
-    expect(rig.staged[0]!.cameras).toEqual([{ position: [1, 2, 3], target: [4, 5, 6] }])
+    expect(rig.staged).toHaveLength(2)
+    expect(rig.staged[0]!.disposed).toBe(true)
+    expect(rig.staged[1]!.disposed).toBe(false)
+    expect(rig.staged[1]!.stage).toEqual(stageFor(data.steps, 1, data.list!.lines))
+    expect(rig.staged[1]!.options?.camera).toBeUndefined()
+    expect(rig.staged.filter((one) => !one.disposed)).toHaveLength(1)
+    button(el, 'Back').click()
+    expect(rig.staged).toHaveLength(3)
+    expect(rig.staged.filter((one) => !one.disposed)).toHaveLength(1)
+  })
+
+  it('does not make a view again for a redraw of the same step', async () => {
+    const { el, rig } = await mounted()
+    ;(row(el, 'screw').querySelector('.guia-tick') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(el.querySelector('.guia-head')!.textContent).toContain('2 of 3 in hand'))
+    expect(rig.staged).toHaveLength(1)
   })
 
   it('goes back and on with the arrow keys, but not from a field', async () => {
@@ -459,6 +477,13 @@ describe('the steps view', () => {
     expect(rig.staged[0]!.disposed).toBe(true)
     expect(rig.listening()).toBe(0)
     expect(el.textContent).toBe('')
+  })
+
+  it('disposes exactly the live view at the unmount, after the view was made again', async () => {
+    const { el, rig, unmount } = await mounted()
+    button(el, 'Done, next step').click()
+    unmount()
+    expect(rig.staged.map((one) => one.disposed)).toEqual([true, true])
   })
 
   it('draws nothing after the unmount, for a call that was still on its way', async () => {
