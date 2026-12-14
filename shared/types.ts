@@ -24,6 +24,8 @@ export interface PageData {
   build: number | null
   list: ListFile | null
   steps: Step[]
+  /** The steps were made of the bytes booklet.json has now, so a step may be changed by its number. */
+  stepsAreFile: boolean
   ticks: Ticks
   source: { text: string; sha256: string } | { problem: string }
 }

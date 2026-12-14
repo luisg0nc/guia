@@ -40,6 +40,7 @@ export function pageData(over: Partial<PageData> = {}): PageData {
       step(1, 'Print the chassis', { words: 'Flat on the bed.', places: ['chassis'] }),
       step(2, 'Motors into the mounts', { words: 'Shaft outward.', places: ['motor-mount'], uses: [{ line: 'motor', count: 2 }] })
     ],
+    stepsAreFile: true,
     ticks: { motor: { count: 2, at: '2026-12-14T10:00:00.000Z' } },
     source: { text: '{}', sha256: SHA },
     ...over

@@ -268,6 +268,110 @@ describe('the steps view', () => {
     expect(button(el, 'Keep this angle').disabled).toBe(false)
   })
 
+  const STALE = 'These steps are from build #3. booklet.json has changed since, so they cannot be changed here until it is built again.'
+
+  it('says the steps are from an older build than the file, holds every change of a step and still allows a line', async () => {
+    const rig = uiRig()
+    rig.data.stepsAreFile = false
+    const { el } = await mounted(rig)
+    expect(el.querySelector('.guia-stale')!.textContent).toBe(STALE)
+    expect((el.querySelector('.guia-stale') as HTMLElement).hidden).toBe(false)
+    for (const name of ['Keep this angle', 'Edit step', 'More']) expect(button(el, name).disabled, name).toBe(true)
+    button(el, 'Keep this angle').click()
+    expect(rig.of('edit')).toEqual([])
+    button(el, 'Leave out').click()
+    expect(rig.of('edit')[0].edit).toEqual({ op: 'omit', key: 'motor', omit: true })
+  })
+
+  it('says nothing of it when the steps are of the file, or while a build is on its way', async () => {
+    const rig = uiRig()
+    const { el } = await mounted(rig)
+    expect((el.querySelector('.guia-stale') as HTMLElement).hidden).toBe(true)
+    rig.data = pageData({ stepsAreFile: false })
+    rig.stand({ status: 'pending', number: null })
+    expect((el.querySelector('.guia-stale') as HTMLElement).hidden).toBe(true)
+  })
+
+  it('holds the steps right after an edit of its own, since the build has not caught up', async () => {
+    const { el, rig } = await mounted()
+    // As the main side then answers: the file is the new one, the steps are of the build before.
+    rig.handlers.edit = () => {
+      rig.data = pageData({ stepsAreFile: false, source: { text: '{}', sha256: 'c'.repeat(64) } })
+      return { sha256: 'c'.repeat(64) }
+    }
+    button(el, 'Keep this angle').click()
+    await vi.waitFor(() => expect(el.querySelector('.guia-stale')!.textContent).toBe(STALE))
+    expect(button(el, 'Keep this angle').disabled).toBe(true)
+  })
+
+  it('moves to another step only once the change is made, not when it is refused', async () => {
+    const rig = uiRig()
+    rig.handlers.edit = () => {
+      throw new Error('There is no place 2 for step 1')
+    }
+    const { el } = await mounted(rig)
+    button(el, 'More').click()
+    button(el, 'Move later').click()
+    await vi.waitFor(() => expect(status(el)).toBe('There is no place 2 for step 1'))
+    expect(foot(el)).toBe('1 · Print the chassis')
+    expect(el.querySelector('button.guia-peg[aria-current="step"]')!.textContent).toBe('1')
+  })
+
+  it('keeps the form open, with what was typed, when its save is refused', async () => {
+    const rig = uiRig()
+    rig.handlers.edit = () => {
+      throw new Error('booklet.json changed since the page read it. The page shows it again.')
+    }
+    const { el } = await mounted(rig)
+    button(el, 'Edit step').click()
+    ;(el.querySelector('input.guia-step-title') as HTMLInputElement).value = 'Print the base'
+    button(el, 'Save').click()
+    await vi.waitFor(() => expect(status(el)).toContain('changed since the page read it'))
+    expect(el.querySelector('input.guia-step-title')).not.toBeNull()
+  })
+
+  it('asks the second change with the sha the first one answered, before the page is read again', async () => {
+    const rig = uiRig()
+    const NEW = 'b'.repeat(64)
+    rig.handlers.edit = () => ({ sha256: NEW })
+    const { el } = await mounted(rig)
+    await flush()
+    let release!: () => void
+    rig.handlers.booklet = () => new Promise((resolve) => (release = () => resolve(structuredClone(rig.data)))) as never
+    button(el, 'Leave out').click()
+    await vi.waitFor(() => expect(rig.of('booklet').length).toBe(2))
+    button(el, 'Leave out').click()
+    expect(rig.of('edit').map((call) => call.was)).toEqual([SHA, NEW])
+    release()
+  })
+
+  it('freezes the open step form and the removal question when a build starts', async () => {
+    const { el, rig } = await mounted()
+    button(el, 'Edit step').click()
+    expect(button(el, 'Save').disabled).toBe(false)
+    rig.stand({ status: 'pending', number: null })
+    expect(button(el, 'Save').disabled).toBe(true)
+    rig.stand({ status: 'ok', number: 3 })
+    button(el, 'Cancel').click()
+    button(el, 'More').click()
+    button(el, 'Remove step').click()
+    expect(button(el, 'Remove').disabled).toBe(false)
+    rig.stand({ status: 'building', number: 4 })
+    expect(button(el, 'Remove').disabled).toBe(true)
+  })
+
+  it('says why there is nothing to show: a blocked state, a failed build, or nothing yet', async () => {
+    const rig = uiRig()
+    rig.data = pageData({ build: null, list: null, steps: [] })
+    rig.state = { ...rig.state, status: 'idle', number: null, blocked: 'Not built: chassis has no good build yet' }
+    const { el } = await mounted(rig)
+    await vi.waitFor(() => expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet: Not built: chassis has no good build yet'))
+    rig.stand({ status: 'failed', number: 2, blocked: undefined })
+    expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet. The last build failed; its words are in the build history.')
+    rig.stand({ status: 'idle', number: null })
+    expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet.')
+  })
+
   it('says it cannot show the steps in 3D where the host has no staged view', async () => {
     const rig = uiRig()
     activate(rig.host)
@@ -356,6 +460,36 @@ describe('the list view', () => {
     expect(el.textContent).toContain('Not built yet.')
     unmount()
     expect(rig.listening()).toBe(0)
+  })
+})
+
+describe('the list view, its words', () => {
+  it('shows the words of a refused change, as the steps view does', async () => {
+    const rig = uiRig()
+    rig.handlers.edit = () => {
+      throw new Error('booklet.json changed since the page read it. The page shows it again.')
+    }
+    const { el } = await mounted(rig, 'booklet/list')
+    button(el, 'Leave out').click()
+    await vi.waitFor(() => expect(status(el)).toBe('booklet.json changed since the page read it. The page shows it again.'))
+  })
+
+  it('shows a refused tick too', async () => {
+    const rig = uiRig()
+    rig.handlers.tick = () => {
+      throw new Error('There is no line screw in the booklet now')
+    }
+    const { el } = await mounted(rig, 'booklet/list')
+    ;(row(el, 'screw').querySelector('.guia-tick') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(status(el)).toBe('There is no line screw in the booklet now'))
+  })
+
+  it('says why there is nothing to show', async () => {
+    const rig = uiRig()
+    rig.data = pageData({ build: null, list: null, steps: [] })
+    rig.state = { ...rig.state, status: 'idle', number: null, blocked: 'Not built: chassis has no good build yet' }
+    const { el } = await mounted(rig, 'booklet/list')
+    await vi.waitFor(() => expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet: Not built: chassis has no good build yet'))
   })
 })
 

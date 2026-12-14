@@ -7,12 +7,12 @@ import { join } from 'node:path'
 import type { MainHost, ProjectRef } from '@molda/sdk'
 import type { ListFile, StepsFile, Ticks } from '../shared/types'
 
-/** The newest good build of an item and its folder, as the host keeps them; null when there is none. */
-export function newestGood(host: MainHost, project: ProjectRef, itemId: string): { number: number; out: string } | null {
+/** The newest good build of an item, its folder and the SHA-256 of each source it was made of, as the host keeps them; null when there is none. */
+export function newestGood(host: MainHost, project: ProjectRef, itemId: string): { number: number; out: string; sources: Record<string, string> } | null {
   const good = host.builds.latest(project, itemId, 50).find((record) => record.status === 'ok')
   if (!good) return null
   const out = host.builds.out(project, itemId, good.number)
-  return out === null ? null : { number: good.number, out }
+  return out === null ? null : { number: good.number, out, sources: good.sources ?? {} }
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

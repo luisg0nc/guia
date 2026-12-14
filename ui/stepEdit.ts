@@ -6,7 +6,7 @@ import type { Step } from '../shared/types'
 import { make, press } from './dom'
 
 /** The form that replaces the step's title and words. `typed` keeps what was typed across a redraw. */
-export function stepForm(doc: Document, step: Step, typed: Record<string, string>, save: (title: string, words: string) => void, cancel: () => void): HTMLElement {
+export function stepForm(doc: Document, step: Step, typed: Record<string, string>, frozen: boolean, save: (title: string, words: string) => void, cancel: () => void): HTMLElement {
   const form = make(doc, 'div', 'guia-step-form')
   const title = make(doc, 'input', 'molda-field guia-step-title')
   title.value = typed.title ?? step.title
@@ -35,7 +35,9 @@ export function stepForm(doc: Document, step: Step, typed: Record<string, string
     cancel()
   }
   const buttons = make(doc, 'div', 'guia-form')
-  buttons.append(press(doc, 'Save', submit, 'molda-button', 'molda-button-ink'), press(doc, 'Cancel', cancel, 'molda-button', 'molda-button-quiet'), problem)
+  const saving = press(doc, 'Save', submit, 'molda-button', 'molda-button-ink')
+  saving.disabled = frozen
+  buttons.append(saving, press(doc, 'Cancel', cancel, 'molda-button', 'molda-button-quiet'), problem)
   form.append(title, words, buttons)
   return form
 }
@@ -57,8 +59,10 @@ export function stepMenu(doc: Document, m: MenuOf): HTMLElement {
   const box = make(doc, 'div', 'guia-menu')
   if (m.form.removing) {
     const ask = make(doc, 'span', 'guia-ask', `Remove step ${m.number}? `)
+    const remove = press(doc, 'Remove', () => m.act({ op: 'remove', index: m.i }), 'molda-button', 'molda-button-ink')
+    remove.disabled = m.frozen
     ask.append(
-      press(doc, 'Remove', () => m.act({ op: 'remove', index: m.i }), 'molda-button', 'molda-button-ink'),
+      remove,
       press(doc, 'Keep', () => {
         m.form.removing = false
         m.redraw()

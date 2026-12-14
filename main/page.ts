@@ -4,11 +4,14 @@
 import type { ItemInfo, MainHost, ProjectRef } from '@molda/sdk'
 import { bookletText, ITEM_ID, readBooklet } from '../shared/booklet'
 import { applyEdit, readEdit } from '../shared/edits'
+import type { Edit } from '../shared/edits'
 import type { PageData, Ticks } from '../shared/types'
 import { newestGood, readList, readSteps, readTicks, writeTicks } from './files'
 
 export const NO_SOURCES = 'Changing the booklet here needs a MOLDA whose SDK is 1.3 or later.'
 const FILE = 'booklet.json'
+/** The edits that name a step by its number: they mean what they say only against the file the steps were made from. */
+const BY_NUMBER = new Set<Edit['op']>(['step', 'move', 'remove', 'add', 'camera'])
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const wordsOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -49,6 +52,8 @@ async function bookletPage(host: MainHost, body: unknown, project: ProjectRef | 
     build: good?.number ?? null,
     list,
     steps: steps?.steps ?? [],
+    // The steps are numbered against the bytes the build read: only while the file is those bytes may a step be changed by number.
+    stepsAreFile: good !== null && 'sha256' in source && good.sources[FILE] === source.sha256,
     ticks: await readTicks(host, open, item.id),
     source
   }
@@ -99,6 +104,11 @@ async function edit(host: MainHost, body: unknown, project: ProjectRef | null): 
     if (now.sha256 !== was) throw new Error('booklet.json changed since the page read it. The page shows it again.')
     const before = readBooklet(now.text)
     if (!before.ok) throw new Error(`booklet.json cannot be read, so the page cannot change it: ${before.problems[0]}`)
+    if (BY_NUMBER.has(change.op)) {
+      const good = newestGood(host, open, item.id)
+      if (good === null) throw new Error(`${FILE} has not been built yet, so its steps cannot be changed by number. Build it first.`)
+      if (good.sources[FILE] !== now.sha256) throw new Error(`${FILE} has changed since build #${good.number}, so its steps cannot be changed by number. Build it again first.`)
+    }
     // The parsed JSON is changed, not the booklet that was read from it, so that what guia does not know of stays.
     const after = applyEdit(JSON.parse(now.text) as Record<string, unknown>, change)
     const checked = readBooklet(JSON.stringify(after))

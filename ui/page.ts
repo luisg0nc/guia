@@ -5,6 +5,7 @@
 import type { Stage, StageCamera } from '@molda/sdk'
 import type { StagedView, UiHost, ViewDef } from '@molda/sdk/ui'
 import { litLines, stageFor } from '../shared/stage'
+import type { Edit } from '../shared/edits'
 import type { ListFile, Step } from '../shared/types'
 import { LIST_CSS, PAGE_CSS } from './css'
 import { keepingFocus, make, press, styleOf, typing, wordsOf } from './dom'
@@ -29,6 +30,7 @@ export function stepsView(host: UiHost): ViewDef {
       const listEl = make(doc, 'div', 'guia-list')
       const work = make(doc, 'div', 'guia-work')
       const cover = make(doc, 'div', 'guia-cover')
+      const stale = make(doc, 'p', 'guia-stale')
       const rail = make(doc, 'div', 'guia-rail')
       const view = make(doc, 'div', 'guia-view')
       const stageEl = make(doc, 'div', 'guia-stage')
@@ -41,7 +43,7 @@ export function stepsView(host: UiHost): ViewDef {
       view.tabIndex = 0
       view.setAttribute('aria-label', 'The step in 3D')
       view.append(stageEl, words, chip, keep)
-      work.append(rail, view, foot, said)
+      work.append(stale, rail, view, foot, said)
       root.append(listEl, work, cover)
       el.replaceChildren(styleOf(doc, LIST_CSS + PAGE_CSS), root)
 
@@ -77,6 +79,15 @@ export function stepsView(host: UiHost): ViewDef {
         }
       }
 
+      /** Asks for the change in this press, and moves to the step it leaves on show only once it is made. */
+      function run(edit: Edit, at?: number): void {
+        void session.edit(edit).then((made) => {
+          if (stopped) return
+          if (made && at !== undefined) put(at)
+          redraw()
+        })
+      }
+
       function redraw(): void {
         if (stopped) return
         keepingFocus(root, draw)
@@ -89,7 +100,7 @@ export function stepsView(host: UiHost): ViewDef {
         listEl.hidden = !ready
         work.hidden = !ready
         if (!data || !data.list) {
-          cover.textContent = data ? 'Not built yet.' : session.failed
+          cover.textContent = data ? session.notBuilt : session.failed
           return
         }
         const list = data.list
@@ -97,7 +108,10 @@ export function stepsView(host: UiHost): ViewDef {
         const i = clamp(shown.get(item) ?? 0, steps.length)
         const step: Step | undefined = steps[i]
         const canEdit = session.canEdit
-        const frozen = !canEdit || session.busy
+        // A step is named by its number, which means what it says only against the file the steps were made from.
+        const frozen = !canEdit || session.busy || !session.stepsAreFile
+        stale.hidden = !(canEdit && !session.busy && !session.stepsAreFile && data.build !== null)
+        stale.textContent = stale.hidden ? '' : `These steps are from build #${data.build}. booklet.json has changed since, so they cannot be changed here until it is built again.`
 
         renderList(listEl, data, {
           lit: step ? litLines(step, list.lines) : new Set(),
@@ -138,16 +152,13 @@ export function stepsView(host: UiHost): ViewDef {
         chip.hidden = plain
         keep.hidden = plain
         keep.disabled = frozen
-        keep.onclick = () => session.edit({ op: 'camera', index: i, camera: staged!.camera.get() })
+        keep.onclick = () => run({ op: 'camera', index: i, camera: staged!.camera.get() })
         words.hidden = !plain
         words.replaceChildren()
         if (steps.length === 0) {
           words.append(make(doc, 'p', '', 'No steps yet. Ask Claude to write them, or add one.'))
-          const add = press(doc, 'Add a step', () => {
-            put(0)
-            session.edit({ op: 'add', after: -1, title: 'New step', words: '' })
-          }, 'molda-button', 'molda-button-ink')
-          add.disabled = !canEdit
+          const add = press(doc, 'Add a step', () => run({ op: 'add', after: -1, title: 'New step', words: '' }, 0), 'molda-button', 'molda-button-ink')
+          add.disabled = frozen
           words.append(add)
         } else if (!can3d) words.append(make(doc, 'p', '', 'This MOLDA cannot show the steps in 3D.'))
 
@@ -157,14 +168,10 @@ export function stepsView(host: UiHost): ViewDef {
           foot.replaceChildren()
         } else {
           foot.hidden = false
-          const act = (edit: Parameters<typeof session.edit>[0], at?: number): void => {
-            session.edit(edit)
-            put(at ?? i)
-            redraw()
-          }
+          const act = (edit: Edit, at?: number): void => run(edit, at ?? i)
           const text = make(doc, 'div', 'guia-foot-text')
           if (form.editing) {
-            text.append(stepForm(doc, step, form.typed, (title, text2) => act({ op: 'step', index: i, title, words: text2 }), () => {
+            text.append(stepForm(doc, step, form.typed, frozen, (title, text2) => act({ op: 'step', index: i, title, words: text2 }), () => {
               form.editing = false
               form.typed = {}
               redraw()

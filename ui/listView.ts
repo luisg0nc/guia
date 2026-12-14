@@ -13,7 +13,9 @@ export function listView(host: UiHost): ViewDef {
       const root = make(doc, 'div', 'guia-root guia-listview')
       const list = make(doc, 'div', 'guia-list')
       const cover = make(doc, 'div', 'guia-cover')
-      root.append(list, cover)
+      const said = make(doc, 'p', 'guia-said')
+      said.setAttribute('role', 'status')
+      root.append(list, cover, said)
       el.replaceChildren(styleOf(doc, LIST_CSS + PAGE_CSS), root)
 
       const session = openSession(host, ctx.item.id, () => {
@@ -21,8 +23,9 @@ export function listView(host: UiHost): ViewDef {
         const ready = data !== null && data.list !== null
         list.hidden = !ready
         cover.hidden = ready
+        said.textContent = session.said
         if (!data || !data.list) {
-          cover.textContent = data ? 'Not built yet.' : session.failed
+          cover.textContent = data ? session.notBuilt : session.failed
           return
         }
         renderList(list, data, {

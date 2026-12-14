@@ -1,5 +1,6 @@
 // What the page asks of the main side: the booklet, ticks, rebuild, and the person's changes to booklet.json.
 
+import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ItemInfo } from '@molda/sdk'
@@ -13,6 +14,7 @@ let t: TestHost
 afterEach(() => t?.cleanup())
 
 const line = (id: string, count: number): ListLine => ({ id, group: 'buy', count, name: id, for: ['a'], from: [{ item: 'a', key: id, build: 1, count }] })
+const sha = (text: string): string => createHash('sha256').update(text).digest('hex')
 const BOOKLET = JSON.stringify({ format: 1, title: 'Lamp', reads: ['a'], lines: [], steps: [{ title: 'Fit the base' }] })
 
 /** A host with a booklet item `guide` that has a good build 1 with two lines, and the page registered. */
@@ -21,7 +23,7 @@ function setup(): ItemInfo {
   t.addItem('a')
   const item = t.addItem('guide', 'booklet', 'guia')
   writeFileSync(join(item.dir, 'booklet.json'), BOOKLET)
-  const out = t.addRecord('guide', { number: 1 })
+  const out = t.addRecord('guide', { number: 1, sources: { 'booklet.json': sha(BOOKLET) } })
   const list: ListFile = { format: 1, title: 'Lamp', lines: [line('bolt', 4), line('nut', 2)], omitted: [], reads: { a: 1 } }
   writeFileSync(join(out, 'list.json'), JSON.stringify(list))
   writeFileSync(join(out, 'steps.json'), JSON.stringify({ format: 1, steps: [{ number: 1, title: 'Fit the base', words: '', places: [], uses: [], lift: [0, 0, 40] }] }))
@@ -45,6 +47,19 @@ describe('booklet', () => {
     expect(item.id).toBe('guide')
   })
 
+  test('it says whether the steps are of the file as it is now: the build read the same bytes', async () => {
+    setup()
+    expect(((await t.call('booklet', { item: 'guide' })) as PageData).stepsAreFile).toBe(true)
+    writeFileSync(join(t.project.dir, 'guide', 'booklet.json'), BOOKLET.replace('Lamp', 'Lamp 2'))
+    expect(((await t.call('booklet', { item: 'guide' })) as PageData).stepsAreFile).toBe(false)
+  })
+
+  test('a source that cannot be read leaves the steps not of the file', async () => {
+    setup()
+    t.host.items.readSource = () => Promise.reject(new Error('no'))
+    expect(((await t.call('booklet', { item: 'guide' })) as PageData).stepsAreFile).toBe(false)
+  })
+
   test('with no good build it answers an empty page, and with no source member says why', async () => {
     t = testHost()
     const item = t.addItem('guide', 'booklet', 'guia')
@@ -56,6 +71,7 @@ describe('booklet', () => {
       build: null,
       list: null,
       steps: [],
+      stepsAreFile: false,
       ticks: {},
       source: { problem: 'Changing the booklet here needs a MOLDA whose SDK is 1.3 or later.' }
     })
@@ -150,6 +166,48 @@ describe('edit', () => {
     expect(JSON.parse(t.writes[0]!.text).steps.map((s: { title: string }) => s.title)).toEqual(['Fit the base', 'Wire it'])
     expect(t.writes[0]!.text.endsWith('\n')).toBe(true)
     expect(answer.sha256).toBe((await read()).sha256)
+  })
+
+  describe('steps by number after the file changed since the build', () => {
+    const CHANGED = (): string => JSON.stringify({ format: 1, title: 'Lamp', reads: ['a'], lines: [], steps: [{ title: 'New first' }, { title: 'Fit the base' }] })
+    const refusal = 'booklet.json has changed since build #1, so its steps cannot be changed by number. Build it again first.'
+    const ops = [
+      { op: 'step', index: 0, title: 'X', words: '' },
+      { op: 'move', index: 0, to: 1 },
+      { op: 'remove', index: 0 },
+      { op: 'add', after: 0, title: 'X', words: '' },
+      { op: 'camera', index: 0, camera: { position: [1, 2, 3], target: [0, 0, 0] } }
+    ]
+    test.each(ops)('%j is refused in words and nothing is written', async (edit) => {
+      setup()
+      writeFileSync(bookletFile(), CHANGED())
+      await expect(t.call('edit', { item: 'guide', was: (await read()).sha256, edit })).rejects.toThrow(refusal)
+      expect(t.writes).toEqual([])
+    })
+
+    test('line edits, an omit and an own line go by key, so they are allowed', async () => {
+      setup()
+      writeFileSync(bookletFile(), CHANGED())
+      await t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'line', key: 'a/bolt', fields: { count: 6 } } })
+      await t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'omit', key: 'a/nut', omit: true } })
+      await t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'own', group: 'buy', count: 1, name: 'Glue' } })
+      expect(t.writes).toHaveLength(3)
+    })
+
+    test('right after the person\'s own edit the build has not caught up, so a second step edit is refused', async () => {
+      setup()
+      await t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'add', after: 0, title: 'Wire it', words: '' } })
+      await expect(t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'remove', index: 0 } })).rejects.toThrow(refusal)
+      expect(t.writes).toHaveLength(1)
+    })
+
+    test('with no good build there is nothing to number against, and it is said', async () => {
+      t = testHost()
+      const item = t.addItem('guide', 'booklet', 'guia')
+      writeFileSync(join(item.dir, 'booklet.json'), BOOKLET)
+      registerPage(t.host)
+      await expect(t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'remove', index: 0 } })).rejects.toThrow('booklet.json has not been built yet, so its steps cannot be changed by number. Build it first.')
+    })
   })
 
   test('what guia does not know of in the file stays', async () => {

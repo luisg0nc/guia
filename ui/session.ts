@@ -21,9 +21,16 @@ export interface Session {
   readonly busy: boolean
   /** The source can be changed from here. */
   readonly canEdit: boolean
+  /** The steps the page shows are of the file as it is now, so a step may be changed by its number. */
+  readonly stepsAreFile: boolean
+  /** Why there is no list to show: not built, blocked, or the last build failed. */
+  readonly notBuilt: string
   tick(line: string, on: boolean): void
-  /** Asks for a change of the source. Call it in the press that means it, before any wait: the host honours a write there alone. */
-  edit(edit: Edit): void
+  /**
+   * Asks for a change of the source. Call it in the press that means it, before any wait: the host honours a write there
+   * alone. It answers whether the change was made.
+   */
+  edit(edit: Edit): Promise<boolean>
   rebuild(): void
   stop(): void
 }
@@ -108,6 +115,15 @@ export function openSession(host: UiHost, item: string, changed: () => void): Se
     get canEdit() {
       return data !== null && 'sha256' in data.source
     },
+    get stepsAreFile() {
+      return data !== null && data.stepsAreFile
+    },
+    get notBuilt() {
+      if (state?.blocked) return `Not built yet: ${state.blocked}`
+      // BuildState carries no verdict, so the words point to where it is.
+      if (state?.status === 'failed') return 'Not built yet. The last build failed; its words are in the build history.'
+      return 'Not built yet.'
+    },
     tick(line, on) {
       call<Ticks>('tick', { item, line, on }).then(
         (ticks) => {
@@ -124,16 +140,21 @@ export function openSession(host: UiHost, item: string, changed: () => void): Se
       )
     },
     edit(edit) {
-      if (!data || !('sha256' in data.source)) return
-      call('edit', { item, was: data.source.sha256, edit }).then(
-        () => {
+      if (!data || !('sha256' in data.source)) return Promise.resolve(false)
+      return call<{ sha256?: string } | null>('edit', { item, was: data.source.sha256, edit }).then(
+        (done) => {
           said = ''
+          // The file is now what the write made it, and the steps are of the build before: held until the next build.
+          if (data && 'sha256' in data.source && typeof done?.sha256 === 'string') data = { ...data, source: { ...data.source, sha256: done.sha256 }, stepsAreFile: false }
+          tell()
           if (!stopped) read()
+          return true
         },
         (e: unknown) => {
           said = wordsOf(e)
           tell()
           if (!stopped) read()
+          return false
         }
       )
     },
