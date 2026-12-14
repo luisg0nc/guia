@@ -1,7 +1,8 @@
 // A MainHost for the tests: it writes down what the toolkit registers, answers what the tests set, and keeps its
 // storage in a temporary folder. It is no part of the toolkit's bundle.
 
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BuildRecord, ExportDef, ItemInfo, ItemNeeds, KindDef, MainHost, ProjectRef, SessionPart, ToolDef } from '@molda/sdk'
@@ -29,8 +30,18 @@ export interface TestHost {
   addItem(id: string, kind?: string, toolkit?: string): ItemInfo
   /** Records a build of an item with the folder it wrote to; returns the folder. */
   addRecord(itemId: string, record: Partial<BuildRecord> & { number: number }): string
+  /** What `builds.request` was asked, `items.cardChanged` told, and `items.writeSource` was handed, in order. */
+  requests: Array<{ item: string; note?: string }>
+  cardChanges: string[]
+  writes: Array<{ item: string; path: string; text: string; was: string }>
+  /** Calls a handler of `ui.handle` as the window would, for the open project unless another is given (null for none). */
+  call(op: string, body: unknown, project?: ProjectRef | null): Promise<unknown>
   /** Takes `items.needs` away, as an older app has none. */
   withoutNeeds(): void
+  /** Takes `items.readSource` and `writeSource` away, as an app before 1.3 has none. */
+  withoutSources(): void
+  /** Takes `items.cardChanged` away. */
+  withoutCardChanged(): void
   tool(name: string): ToolDef
   cleanup(): void
 }
@@ -39,6 +50,7 @@ export function testHost(): TestHost {
   const root = mkdtempSync(join(tmpdir(), 'guia-test-'))
   const project: ProjectRef = { id: 'p1', dir: join(root, 'project'), name: 'lamp' }
   mkdirSync(project.dir, { recursive: true })
+  const project0 = project
   const kinds: KindDef[] = []
   const handlers = new Map<string, Handler>()
   const tools: ToolDef[] = []
@@ -48,6 +60,10 @@ export function testHost(): TestHost {
   const needs = new Map<string, ItemNeeds | null | Error>()
   const records = new Map<string, BuildRecord[]>()
   const outs = new Map<string, string>()
+  const requests: TestHost['requests'] = []
+  const cardChanges: string[] = []
+  const writes: TestHost['writes'] = []
+  const sha = (text: string): string => createHash('sha256').update(text).digest('hex')
   const unused = (): never => {
     throw new Error('the test host does not answer this')
   }
@@ -66,7 +82,23 @@ export function testHost(): TestHost {
         if (answer === undefined) throw new Error(`${id} is not an item of this project`)
         return answer === null ? null : { ...answer, build: build ?? answer.build }
       },
-      cardChanged: () => {}
+      cardChanged: (_project, id) => void cardChanges.push(id),
+      // The sources are the item's files on disk, as the host reads them; a write replaces the file when `was` is its hash.
+      readSource: async (_project, id, path) => {
+        const item = items.get(id)
+        if (!item) throw new Error(`${id} is not an item of this project`)
+        const text = readFileSync(join(item.dir, path), 'utf8')
+        return { text, sha256: sha(text) }
+      },
+      writeSource: async (_project, id, edit) => {
+        const item = items.get(id)
+        if (!item) throw new Error(`${id} is not an item of this project`)
+        const now = readFileSync(join(item.dir, edit.path), 'utf8')
+        if (sha(now) !== edit.was) throw new Error(`${edit.path} is not as it was read`)
+        writes.push({ item: id, ...edit })
+        writeFileSync(join(item.dir, edit.path), edit.text)
+        return { sha256: sha(edit.text) }
+      }
     },
     scene: { changed: unused, look: unused, show: unused },
     exports: { register: (def) => void exported.push(def) },
@@ -78,7 +110,7 @@ export function testHost(): TestHost {
     readiness: { register: () => {}, onAction: () => {} },
     builds: {
       latest: (_project, id, most = 1) => (records.get(id) ?? []).slice(0, most),
-      request: () => {},
+      request: (_project, id, opts) => void requests.push({ item: id, ...(opts?.note === undefined ? {} : { note: opts.note }) }),
       state: unused,
       current: unused,
       out: (_project, id, number) => outs.get(`${id}#${number}`) ?? null,
@@ -115,6 +147,14 @@ export function testHost(): TestHost {
     needs,
     records,
     outs,
+    requests,
+    cardChanges,
+    writes,
+    call(op, body, project = project0) {
+      const fn = handlers.get(op)
+      if (!fn) throw new Error(`no handler ${op}`)
+      return Promise.resolve(fn(body, { project }))
+    },
     addItem(id, kind = 'part', toolkit = 'example') {
       const dir = join(project.dir, id)
       mkdirSync(dir, { recursive: true })
@@ -143,6 +183,13 @@ export function testHost(): TestHost {
     },
     withoutNeeds() {
       delete host.items.needs
+    },
+    withoutSources() {
+      delete host.items.readSource
+      delete host.items.writeSource
+    },
+    withoutCardChanged() {
+      delete host.items.cardChanged
     },
     tool(name) {
       const found = tools.find((tool) => tool.name === name)

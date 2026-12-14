@@ -3,9 +3,11 @@
 
 import type { MainHost } from '@molda/sdk'
 import { registerBooklet } from './kind'
+import { registerPage } from './page'
 
 export function activate(host: MainHost): void {
   registerBooklet(host)
+  registerPage(host)
 }
 
 export function deactivate(): void {}

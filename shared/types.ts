@@ -18,3 +18,12 @@ export interface StepsFile { format: 1; steps: Step[] }
 /** ticks.json: by line id, the count the line had when it was ticked. */
 export type Ticks = Record<string, { count: number; at: string }>
 export const DEFAULT_LIFT: Vec3 = [0, 0, 40]
+/** What the page asks of the main side for one booklet item: the newest good build's list and steps, the ticks and the source. */
+export interface PageData {
+  title: string
+  build: number | null
+  list: ListFile | null
+  steps: Step[]
+  ticks: Ticks
+  source: { text: string; sha256: string } | { problem: string }
+}
