@@ -2,6 +2,7 @@
 // `lines`; and the words and checks that go with it. Pure, no host.
 
 import type { BuildProblem, Need } from '@molda/sdk'
+import { litLines } from './stage'
 import { DEFAULT_LIFT } from './types'
 import type { Group, LineEntry, ListLine, Step, StepEntry } from './types'
 
@@ -144,14 +145,13 @@ export const itemOf = (place: string): string => place.split('/')[0]!
 
 /**
  * The steps of the file as `Step`s, with the problems the build says: a place of an item that is not read, a use of a
- * line that is not in the list (dropped), a read item no step places, and a line no step uses.
+ * line that is not in the list (dropped), a read item no step places, and a line no step lights.
  */
 export function checkSteps(entries: StepEntry[], lines: ListLine[], reads: string[]): { steps: Step[]; problems: BuildProblem[] } {
   const problems: BuildProblem[] = []
   const byId = new Map(lines.map((line) => [line.id, line]))
   const readSet = new Set(reads)
   const placed = new Set<string>()
-  const used = new Set<string>()
 
   const steps = entries.map((entry, index): Step => {
     const number = index + 1
@@ -168,7 +168,6 @@ export function checkSteps(entries: StepEntry[], lines: ListLine[], reads: strin
         problems.push(warning('use', `Step ${number} uses ${key}, which is not in the list`))
         continue
       }
-      used.add(key)
       uses.push({ line: key, count: typeof use === 'string' ? line.count : use.count })
     }
     const step: Step = { number, title: entry.title, words: entry.words ?? '', places: [...places], uses, lift: entry.lift ? [...entry.lift] : [...DEFAULT_LIFT] }
@@ -180,7 +179,9 @@ export function checkSteps(entries: StepEntry[], lines: ListLine[], reads: strin
     problems.push(info('steps', 'No steps yet'))
   } else {
     for (const item of reads) if (!placed.has(item)) problems.push(warning('unplaced', `No step places ${item}`))
-    for (const line of lines) if (!used.has(line.id)) problems.push(info('unused', `No step uses ${line.name}`))
+    // A line a step lights is used: what it uses, what it makes of an item it places whole, a line of a ref it places.
+    const lit = new Set(steps.flatMap((step) => [...litLines(step, lines)]))
+    for (const line of lines) if (!lit.has(line.id)) problems.push(info('unused', `No step uses ${line.name}`))
   }
   return { steps, problems }
 }

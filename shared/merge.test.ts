@@ -168,6 +168,17 @@ describe('checkSteps', () => {
     ])
   })
 
+  it('counts a make line of an item a step places whole as used, and a line of a ref it places', () => {
+    const made: ListLine[] = [
+      { id: 'mount/body', group: 'make', count: 1, name: 'Mount', for: ['mount'], from: [{ item: 'mount', key: 'body', build: 1, count: 1 }] },
+      { id: 'cap/part', group: 'make', count: 1, name: 'Cap', for: ['cap'], from: [{ item: 'cap', key: 'part', build: 1, count: 1, ref: 'cap/top' }] }
+    ]
+    const got = checkSteps([{ title: 'T', places: ['mount', 'cap/top'] }], made, ['mount', 'cap'])
+    expect(got.problems.filter((p) => p.code === 'unused')).toEqual([])
+    const other = checkSteps([{ title: 'T', places: ['mount'] }], made, ['mount', 'cap'])
+    expect(other.problems.filter((p) => p.code === 'unused')).toEqual([{ severity: 'info', code: 'unused', message: 'No step uses Cap' }])
+  })
+
   it('says only that there are no steps when there are none', () => {
     const got = checkSteps([], lines, ['a'])
     expect(got.steps).toEqual([])

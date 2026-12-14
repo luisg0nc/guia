@@ -3,7 +3,7 @@
 
 import type { MainHost, ProjectRef, ToolReply } from '@molda/sdk'
 import { z } from 'zod'
-import { stageFor } from '../shared/stage'
+import { litLines, stageFor } from '../shared/stage'
 import { countWords, inHand, tickOf, tickWords } from '../shared/ticks'
 import type { Group, ListFile, ListLine, Step } from '../shared/types'
 import { newestGood, readList, readSteps, readTicks } from './files'
@@ -47,24 +47,50 @@ function lineText(line: ListLine, ticks: Awaited<ReturnType<typeof readTicks>>):
   return parts.join(' ')
 }
 
+/** The most characters of the list's text; the host passes on 8000 and cuts the rest without a word. */
+const MOST_TEXT = 7800
+const MOST_TAIL_LINE = 1000
+const ROOM_FOR_MORE = 30
+
+const cutTo = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most - 1)}…`)
+
 async function listText(host: MainHost, project: ProjectRef, itemId: string, found: { list: ListFile; steps: Step[]; number: number }): Promise<string> {
   const { list, steps, number } = found
   const ticks = await readTicks(host, project, itemId)
   const { have, of } = inHand(list.lines, ticks)
-  const out = [`${list.title}, build #${number}: ${have} of ${of} in hand.`]
+  const head = `${list.title}, build #${number}: ${have} of ${of} in hand.`
+  const tail: string[] = []
+  if (list.omitted.length > 0) tail.push(cutTo(`Left out: ${list.omitted.map((line) => line.name).join(', ')}`, MOST_TAIL_LINE))
+  // As the build's own problems say it: only a booklet that has steps can leave a line out of them, and a line is used
+  // when any step lights it.
+  if (steps.length > 0) {
+    const lit = new Set(steps.flatMap((step) => [...litLines(step, list.lines)]))
+    const unused = GROUPS.flatMap(({ group }) => list.lines.filter((line) => line.group === group && !lit.has(line.id)))
+    if (unused.length > 0) tail.push(cutTo(`No step uses: ${unused.map((line) => line.name).join(', ')}`, MOST_TAIL_LINE))
+  }
+
+  // The groups take what the first line and the tail leave; past it they stop, and say how many lines are not shown.
+  let room = MOST_TEXT - ROOM_FOR_MORE - head.length - 1 - tail.reduce((sum, line) => sum + line.length + 1, 0)
+  const body: string[] = []
+  let left = 0
   for (const { group, heading } of GROUPS) {
     const lines = list.lines.filter((line) => line.group === group)
-    if (lines.length === 0) continue
-    out.push(heading, ...lines.map((line) => lineText(line, ticks)))
+    let titled = false
+    for (const line of lines) {
+      const text = lineText(line, ticks)
+      const cost = text.length + 1 + (titled ? 0 : heading.length + 1)
+      if (left > 0 || cost > room) {
+        left++
+        continue
+      }
+      if (!titled) body.push(heading)
+      titled = true
+      body.push(text)
+      room -= cost
+    }
   }
-  if (list.omitted.length > 0) out.push(`Left out: ${list.omitted.map((line) => line.name).join(', ')}`)
-  // As the build's own problems say it: only a booklet that has steps can leave a line out of them.
-  if (steps.length > 0) {
-    const used = new Set(steps.flatMap((step) => step.uses.map((use) => use.line)))
-    const unused = GROUPS.flatMap(({ group }) => list.lines.filter((line) => line.group === group && !used.has(line.id)))
-    if (unused.length > 0) out.push(`No step uses: ${unused.map((line) => line.name).join(', ')}`)
-  }
-  return out.join('\n')
+  if (left > 0) body.push(`- and ${left} more lines`)
+  return [head, ...body, ...tail].join('\n')
 }
 
 function stepText(step: Step, total: number, lines: ListLine[]): string {

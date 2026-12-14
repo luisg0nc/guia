@@ -79,7 +79,7 @@ describe('list', () => {
       'To make:',
       '- [ ] 1 × Chassis (for chassis) [id chassis/body]',
       'Left out: Washer, Glue',
-      'No step uses: PETG, Main board, Chassis'
+      'No step uses: PETG, Main board'
     ])
   })
 
@@ -93,6 +93,32 @@ describe('list', () => {
     setup()
     writeFileSync(join(t.outs.get('guide#3')!, 'steps.json'), JSON.stringify({ format: 1, steps: [] }))
     expect((await run('list', { item: 'guide' })).text).not.toContain('No step uses')
+  })
+
+  test('a make line of an item a step places is used, and is not listed as unused', async () => {
+    setup({ ...LIST, lines: [need('mount/body', 'make', 1, 'Mount', { for: ['mount'], from: [{ item: 'mount', key: 'body', build: 1, count: 1 }] }), need('bolt', 'buy', 1, 'Bolt')], omitted: [] })
+    writeFileSync(join(t.outs.get('guide#3')!, 'steps.json'), JSON.stringify({ format: 1, steps: [{ ...STEPS[0], places: ['mount'], uses: [] }] }))
+    const reply = await run('list', { item: 'guide' })
+    expect(reply.text.split('\n').at(-1)).toBe('No step uses: Bolt')
+  })
+
+  test('a very long list is cut in words, with the tail sections whole', async () => {
+    const long = (i: number): ListLine => need(`line-${i}`, 'buy', 1, `${'Part '.repeat(20)}${i}`, { for: ['chassis', 'motor-mount'] })
+    const omitted = Array.from({ length: 200 }, (_, i) => need(`o${i}`, 'buy', 1, `Left ${i} ${'x'.repeat(20)}`))
+    setup({ ...LIST, lines: Array.from({ length: 500 }, (_, i) => long(i)), omitted })
+    const reply = await run('list', { item: 'guide' })
+    expect(reply.text.length).toBeLessThan(7800)
+    const lines = reply.text.split('\n')
+    expect(lines[0]).toBe('Lamp, build #3: 0 of 500 in hand.')
+    expect(lines.at(-2)).toMatch(/^Left out: .*…$/)
+    expect(lines.at(-2)!.length).toBeLessThanOrEqual(1000)
+    expect(lines.at(-1)).toMatch(/^No step uses: .*…$/)
+    expect(lines.at(-1)!.length).toBeLessThanOrEqual(1000)
+    const more = lines.find((l) => /^- and \d+ more lines$/.test(l))
+    expect(more).toBeDefined()
+    const shown = lines.filter((l) => l.startsWith('- [')).length
+    expect(shown + Number(/\d+/.exec(more!)![0])).toBe(500)
+    expect(lines.indexOf(more!)).toBe(lines.findLastIndex((l) => l.startsWith('- [')) + 1)
   })
 
   test('it refuses an item that is no booklet, one that is not there, and one with no good build', async () => {
