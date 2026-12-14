@@ -565,10 +565,20 @@ describe('the sheets', () => {
     const { THEME_TOKENS } = await import('@molda/sdk/ui')
     const { PAGE_CSS, LIST_CSS } = await import('./css')
     const css = LIST_CSS + PAGE_CSS
-    for (const [, token] of css.matchAll(/var\((--[a-z0-9-]+)\)/g)) expect([...THEME_TOKENS, '--guia-name']).toContain(token)
+    for (const [, token] of css.matchAll(/var\((--[a-z0-9-]+)\)/g)) expect(THEME_TOKENS).toContain(token)
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i)
     expect(css).not.toContain('—')
     for (const [, name] of css.matchAll(/\.([a-z][\w-]*)/g)) expect(name).toMatch(/^(guia-|molda-)/)
+  })
+
+  it('set names in the condensed face the SDK promises, with no face of its own', async () => {
+    const { THEME_TOKENS } = await import('@molda/sdk/ui')
+    const { PAGE_CSS, LIST_CSS } = await import('./css')
+    const css = LIST_CSS + PAGE_CSS
+    expect(THEME_TOKENS).toContain('--font-name')
+    expect(css).toMatch(/font: 700 15px var\(--font-name\)/)
+    expect(css).not.toContain('--guia-name')
+    expect(css).not.toContain('Barlow')
   })
 
   it('give the list an even gutter: the app draws no view tools over a kind that draws nothing', async () => {

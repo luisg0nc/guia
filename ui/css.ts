@@ -1,13 +1,12 @@
 // How guia's views look: MOLDA's tokens alone (the SDK's `THEME_TOKENS`), so they follow the theme with no code. The
 // window loads no stylesheet file of a toolkit's, so each mount brings its rules in a `<style>` element. The classes
-// begin with the toolkit's id, and so does the one custom property. The accent is a fill and never text or a line.
+// begin with the toolkit's id. The accent is a fill and never text or a line.
 
 const SHADOW = '0 18px 30px -18px color-mix(in srgb, var(--ink) 45%, transparent), 0 3px 6px -2px color-mix(in srgb, var(--ink) 14%, transparent)'
 
 /** The list column, which the steps view and the list view share. */
 export const LIST_CSS = `
 .guia-root {
-  --guia-name: 'Barlow Semi Condensed', var(--font-ui);
   box-sizing: border-box;
   color: var(--ink);
   font-family: var(--font-ui);
@@ -31,7 +30,7 @@ export const LIST_CSS = `
   justify-content: space-between;
   gap: 12px;
 }
-.guia-head b { font: 700 20px var(--guia-name); }
+.guia-head b { font: 700 20px var(--font-name); }
 .guia-count { color: var(--muted); font-size: 13px; }
 .guia-meter {
   height: 6px;
@@ -99,7 +98,7 @@ export const LIST_CSS = `
   border-bottom: 2px solid var(--raised);
   transform: rotate(-45deg) translate(1px, -1px);
 }
-.guia-qty { min-width: 34px; font: 700 15px var(--guia-name); }
+.guia-qty { min-width: 34px; font: 700 15px var(--font-name); }
 .guia-nm { flex: 1; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
 .guia-for { display: block; color: var(--muted); font-size: 13px; }
 .guia-had { display: block; color: var(--warn); font-size: 13px; }
@@ -147,7 +146,7 @@ export const PAGE_CSS = `
   border-radius: 999px;
   background: var(--raised);
   color: var(--ink);
-  font: 700 15px var(--guia-name);
+  font: 700 15px var(--font-name);
   cursor: pointer;
 }
 .guia-peg[data-before] { background: var(--ink); border-color: var(--ink); color: var(--raised); }
@@ -191,7 +190,7 @@ export const PAGE_CSS = `
 .guia-foot { grid-row: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 26px 6px; }
 .guia-foot-text { flex: 1; min-width: 200px; }
 .guia-foot-head { display: flex; align-items: center; gap: 8px; }
-.guia-foot-title { font: 600 21px var(--guia-name); }
+.guia-foot-title { font: 600 21px var(--font-name); }
 /* A narrow work column: the title and words on a full row, then Edit step and More at the left, Back and Done at the right. */
 @container (width < 560px) {
   .guia-foot { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 8px 10px; }

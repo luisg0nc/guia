@@ -49,8 +49,7 @@ npm is someone else's: never install it from the registry. `main/sdkPin.test.ts`
   is in the item's storage.
 - A page edit is written through `items.writeSource` over the bytes the page read. A change since is refused before
   anything is written, and the page reads again.
-- Colours and fonts come from the SDK's `THEME_TOKENS` alone; the one face of its own is `--guia-name`, which falls back.
-  The accent is a fill, never text or a thin line. Classes start `guia-`, custom properties `--guia-`.
+- Colours and fonts come from the SDK's `THEME_TOKENS` alone, names in `--font-name`. The accent is a fill, never text or a thin line. Classes start `guia-`, custom properties `--guia-`.
 - A name or a word that a person or Claude wrote is escaped wherever it goes into HTML or an SVG, and quoted in the CSV,
   with a `'` before a cell that starts `=`, `+`, `-` or `@`.
 - The build fails only when `booklet.json` cannot be read. An item whose needs are refused is one warning that names it.

@@ -53,6 +53,7 @@ async function bookletPage(host: MainHost, body: unknown, project: ProjectRef | 
     list,
     steps: steps?.steps ?? [],
     // The steps are numbered against the bytes the build read: only while the file is those bytes may a step be changed by number.
+    // `readSource`'s sha256 and the record's `sources` are the same hash of the bytes (the SDK says so), so they compare.
     stepsAreFile: good !== null && 'sha256' in source && good.sources[FILE] === source.sha256,
     ticks: await readTicks(host, open, item.id),
     source
