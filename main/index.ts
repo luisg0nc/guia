@@ -2,6 +2,7 @@
 // `activate` is handed.
 
 import type { MainHost } from '@molda/sdk'
+import { registerExport } from './export'
 import { registerBooklet } from './kind'
 import { registerPage } from './page'
 import { registerPrompt } from './prompt'
@@ -12,6 +13,7 @@ export function activate(host: MainHost): void {
   registerPage(host)
   registerTools(host)
   registerPrompt(host)
+  registerExport(host)
 }
 
 export function deactivate(): void {}
