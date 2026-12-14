@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { BuildRecord, ExportDef, ItemInfo, ItemNeeds, KindDef, MainHost, ProjectRef, SessionPart, ToolDef } from '@molda/sdk'
+import type { BuildRecord, BuildState, ExportDef, ItemInfo, ItemNeeds, KindDef, MainHost, Picture, ProjectRef, SessionPart, ToolDef } from '@molda/sdk'
 
 type Handler = Parameters<MainHost['ui']['handle']>[1]
 
@@ -26,6 +26,11 @@ export interface TestHost {
   /** The records of an item, newest first, and the folder of each by number. */
   records: Map<string, BuildRecord[]>
   outs: Map<string, string>
+  /** What `builds.state` answers for an item, over an idle state. */
+  states: Map<string, Partial<BuildState>>
+  /** The specs `scene.look` was asked, and what it answers: a picture, or an Error to reject with. */
+  looks: Array<Parameters<MainHost['scene']['look']>[1]>
+  lookAnswer: Picture | Error
   /** Makes an item's folder and lists it. */
   addItem(id: string, kind?: string, toolkit?: string): ItemInfo
   /** Records a build of an item with the folder it wrote to; returns the folder. */
@@ -60,6 +65,9 @@ export function testHost(): TestHost {
   const needs = new Map<string, ItemNeeds | null | Error>()
   const records = new Map<string, BuildRecord[]>()
   const outs = new Map<string, string>()
+  const states = new Map<string, Partial<BuildState>>()
+  const looks: TestHost['looks'] = []
+  const picture: Picture = { data: new Uint8Array([137, 80, 78, 71]), mimeType: 'image/png', width: 800, height: 500 }
   const requests: TestHost['requests'] = []
   const cardChanges: string[] = []
   const writes: TestHost['writes'] = []
@@ -100,7 +108,16 @@ export function testHost(): TestHost {
         return { sha256: sha(edit.text) }
       }
     },
-    scene: { changed: unused, look: unused, show: unused },
+    scene: {
+      changed: unused,
+      look: async (_project, spec) => {
+        looks.push(spec)
+        const answer = made.lookAnswer
+        if (answer instanceof Error) throw answer
+        return answer
+      },
+      show: unused
+    },
     exports: { register: (def) => void exported.push(def) },
     shelf: { registerKind: () => {} },
     library: { register: () => {} },
@@ -111,7 +128,7 @@ export function testHost(): TestHost {
     builds: {
       latest: (_project, id, most = 1) => (records.get(id) ?? []).slice(0, most),
       request: (_project, id, opts) => void requests.push({ item: id, ...(opts?.note === undefined ? {} : { note: opts.note }) }),
-      state: unused,
+      state: (_project, id) => ({ item: id, status: 'idle', number: null, stale: false, ...states.get(id) }),
       current: unused,
       out: (_project, id, number) => outs.get(`${id}#${number}`) ?? null,
       hold: unused
@@ -134,7 +151,7 @@ export function testHost(): TestHost {
     log: () => {}
   }
 
-  return {
+  const made: TestHost = {
     host,
     project,
     root,
@@ -147,6 +164,9 @@ export function testHost(): TestHost {
     needs,
     records,
     outs,
+    states,
+    looks,
+    lookAnswer: picture,
     requests,
     cardChanges,
     writes,
@@ -200,4 +220,5 @@ export function testHost(): TestHost {
       rmSync(root, { recursive: true, force: true })
     }
   }
+  return made
 }
