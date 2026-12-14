@@ -188,6 +188,14 @@ describe('the steps view', () => {
     expect(status(el)).toBe('')
   })
 
+  it('marks the foot\'s parts, so that the narrow foot can lay them out', async () => {
+    const { el } = await mounted()
+    const foot = el.querySelector('.guia-foot')!
+    for (const part of ['.guia-foot-title', '.guia-foot-words', 'button.guia-edit-step', '.guia-menu', 'button.guia-back', 'button.guia-go']) expect(foot.querySelector(part), part).not.toBeNull()
+    expect(button(foot, 'Edit step').classList.contains('guia-edit-step')).toBe(true)
+    expect(el.querySelector('.guia-work')).not.toBeNull()
+  })
+
   it('edits the title and words of a step, and leaves them alone on Cancel', async () => {
     const { el, rig } = await mounted()
     button(el, 'Edit step').click()
@@ -360,6 +368,21 @@ describe('the sheets', () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i)
     expect(css).not.toContain('—')
     for (const [, name] of css.matchAll(/\.([a-z][\w-]*)/g)) expect(name).toMatch(/^(guia-|molda-)/)
+  })
+
+  it('keep the list clear of the app\'s view tools: nothing pressable in the leftmost 60px', async () => {
+    const { LIST_CSS } = await import('./css')
+    expect(LIST_CSS).toMatch(/\.guia-list \{[^}]*padding: 14px 14px 20px 60px;/)
+    expect(LIST_CSS).toMatch(/\.guia-list \{[^}]*background: var\(--surface\)/)
+  })
+
+  it('make the work column a container, and fold the foot under 560px, with no button wrapping its words', async () => {
+    const { PAGE_CSS, LIST_CSS } = await import('./css')
+    expect(PAGE_CSS).toMatch(/\.guia-work \{[^}]*container-type: inline-size;/)
+    const folded = PAGE_CSS.match(/@container \(width < 560px\) \{([\s\S]*?)\n\}/)![1]!
+    for (const part of ['.guia-foot', '.guia-foot-text', '.guia-foot-head', '.guia-edit-step', '.guia-menu', '.guia-back', '.guia-go']) expect(folded).toContain(part)
+    expect(folded).toContain('display: contents')
+    expect(LIST_CSS + PAGE_CSS).toMatch(/\.guia-root button \{[^}]*white-space: nowrap;/)
   })
 
   it('never use the accent as text or a line', async () => {

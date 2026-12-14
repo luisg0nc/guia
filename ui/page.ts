@@ -175,7 +175,7 @@ export function stepsView(host: UiHost): ViewDef {
               form.editing = true
               form.menu = false
               redraw()
-            }, 'molda-button', 'molda-button-quiet')
+            }, 'molda-button', 'molda-button-quiet guia-edit-step')
             edit.disabled = frozen
             edit.dataset.focus = 'edit-step'
             head.append(make(doc, 'strong', 'guia-foot-title', `${step.number} · ${step.title}`), edit, stepMenu(doc, { i, last: steps.length - 1, number: step.number, frozen, form, redraw, act }))

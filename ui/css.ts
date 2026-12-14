@@ -16,9 +16,11 @@ export const LIST_CSS = `
 }
 .guia-root *, .guia-root *::before, .guia-root *::after { box-sizing: border-box; }
 .guia-root [hidden] { display: none !important; }
+.guia-root button { white-space: nowrap; }
 .guia-mono { font-family: var(--font-mono); }
 .guia-list {
-  padding: 14px 14px 20px;
+  /* The app's view tools stand over the left 60px of a view: nothing that is pressed is there. */
+  padding: 14px 14px 20px 60px;
   background: var(--surface);
   border-right: 1px solid var(--line);
   overflow: auto;
@@ -70,7 +72,7 @@ export const LIST_CSS = `
 .guia-row[data-lit]::before {
   content: "";
   position: absolute;
-  left: -14px;
+  left: -8px;
   top: 6px;
   bottom: 6px;
   width: 5px;
@@ -132,7 +134,7 @@ export const PAGE_CSS = `
 }
 .guia-ban.guia-narrow { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
 .guia-ban.guia-narrow .guia-list { max-height: 45%; border-right: 0; border-bottom: 1px solid var(--line); }
-.guia-work { display: grid; grid-template-rows: auto 1fr auto auto; min-width: 0; min-height: 0; }
+.guia-work { container-type: inline-size; display: grid; grid-template-rows: auto 1fr auto auto; min-width: 0; min-height: 0; }
 .guia-rail { display: flex; align-items: center; padding: 16px 26px 0; overflow-x: auto; }
 .guia-peg {
   display: grid;
@@ -189,6 +191,18 @@ export const PAGE_CSS = `
 .guia-foot-text { flex: 1; min-width: 200px; }
 .guia-foot-head { display: flex; align-items: center; gap: 8px; }
 .guia-foot-title { font: 600 21px var(--guia-name); }
+/* A narrow work column: the title and words on a full row, then Edit step and More at the left, Back and Done at the right. */
+@container (width < 560px) {
+  .guia-foot { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 8px 10px; }
+  .guia-foot-text, .guia-foot-head { display: contents; }
+  .guia-foot-title { grid-column: 1 / -1; grid-row: 1; }
+  .guia-foot-words { grid-column: 1 / -1; grid-row: 2; }
+  .guia-step-form { grid-column: 1 / -1; grid-row: 1 / 3; }
+  .guia-edit-step { grid-column: 1; grid-row: 3; }
+  .guia-menu { grid-column: 2; grid-row: 3; }
+  .guia-back { grid-column: 4; grid-row: 3; margin-left: 0; }
+  .guia-go { grid-column: 5; grid-row: 3; margin-left: 0; }
+}
 .guia-foot-words { margin: 0; color: var(--ink-2); white-space: pre-wrap; }
 .guia-step-form { display: grid; gap: 6px; }
 .guia-step-form textarea { min-height: 64px; }
