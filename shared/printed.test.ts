@@ -75,6 +75,21 @@ describe('bookletHtml', () => {
     expect(page).toMatch(/<div class="num">2<\/div>/)
   })
 
+  it('says in one line under a step what it places, and nothing for a step that places nothing', () => {
+    const placing = [step(1, { title: 'Base', places: ['chassis'] }), step(2, { title: 'Lid', places: ['chassis/lid', 'motor-mount'] }), step(3, { title: 'Words only' })]
+    const page = html({ lines, steps: placing, pictures: [{ png: PNG }, { png: PNG }, { png: PNG }] })
+    expect(page).toContain('<p class="placed">Placed in this step: chassis</p>')
+    expect(page).toContain('<p class="placed">Placed in this step: lid, motor-mount</p>')
+    expect(page.match(/Placed in this step/g)).toHaveLength(2)
+    expect(page).toContain('.placed{')
+  })
+
+  it('escapes the names of what a step places', () => {
+    const page = html({ lines, steps: [step(1, { places: ['chassis/<b>"x"&'] })], pictures: [{ png: PNG }] })
+    expect(page).toContain('Placed in this step: &lt;b&gt;&quot;x&quot;&amp;')
+    expect(page).not.toContain('<b>"x"')
+  })
+
   it('marks a use new only at the first step that lights its line', () => {
     const page = html({ lines, steps, pictures })
     const [, , first, second] = page.split('<section class="page')

@@ -97,6 +97,21 @@ describe('make', () => {
     )
   })
 
+  test('asks look for no labels, and for the step\'s own camera only when it keeps one', async () => {
+    const { def, item, build } = setup()
+    const { out } = await make(def, item, build)
+    for (const look of t.looks) {
+      expect(look.stage).toBeDefined()
+      expect(look.stage).not.toHaveProperty('labels')
+    }
+    expect(t.looks[0]!.stage).toMatchObject({ items: ['chassis'], emphasis: ['chassis'] })
+    expect(t.looks[0]).not.toHaveProperty('camera')
+    expect(t.looks[1]!.camera).toEqual({ position: [1, 2, 3], target: [0, 0, 0] })
+    const html = readFileSync(join(out, 'booklet.html'), 'utf8')
+    expect(html).toContain('Placed in this step: chassis')
+    expect(html).toContain('Placed in this step: lid')
+  })
+
   test('says one step and one thing in the singular', async () => {
     const { def, item, build } = setup([STEPS[0]!])
     writeFileSync(join(build.out, 'list.json'), JSON.stringify({ ...LIST, lines: [LIST.lines[0]!] }))

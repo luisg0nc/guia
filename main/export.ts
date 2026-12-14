@@ -3,13 +3,15 @@
 
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { BuildProblem, MainHost } from '@molda/sdk'
+import type { BuildProblem, MainHost, Stage } from '@molda/sdk'
 import { verdictOf } from '../shared/merge'
 import { bookletHtml, listCsv, type PagePicture } from '../shared/printed'
 import { stageFor } from '../shared/stage'
 import { readList, readSteps, readTicks } from './files'
 
 const FONT_FILES = ['barlow-latin-400-normal', 'barlow-latin-600-normal', 'barlow-semi-condensed-latin-700-normal', 'ibm-plex-mono-latin-400-normal']
+
+const withoutLabels = ({ labels: _labels, ...stage }: Stage): Stage => stage
 
 const wordsOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
@@ -51,7 +53,8 @@ export function registerExport(host: MainHost): void {
         try {
           const picture = await host.scene.look(project, {
             view: 'assembly',
-            stage: stageFor(steps, index, list.lines),
+            // No labels: on paper they are a few pixels high, so the page says what a step places in words.
+            stage: withoutLabels(stageFor(steps, index, list.lines)),
             ...(step.camera ? { camera: step.camera } : {}),
             size: { width: 1600, height: 1000 }
           })

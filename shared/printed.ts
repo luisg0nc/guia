@@ -3,7 +3,7 @@
 // The colours are the mock's light ones, written here: the page is no part of the app, so it has no app tokens.
 
 import { plural } from './merge'
-import { litLines } from './stage'
+import { litLines, stageFor } from './stage'
 import { countWords, tickOf } from './ticks'
 import type { Group, ListLine, Step, Ticks } from './types'
 
@@ -61,6 +61,7 @@ td.sup{font-size:13px;text-align:right;white-space:nowrap}
 .use.new{background:var(--accent);color:var(--on-accent)}
 .pic{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 0}
 .pic img{max-width:100%;max-height:100%;object-fit:contain}
+.placed{margin:0;padding:2px 0 6px;color:var(--ink-2);font-size:14px}
 .none{color:var(--muted);text-align:center}
 .foot{display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
 .num{font:700 120px/1 var(--font-name);color:var(--ink)}
@@ -108,7 +109,10 @@ function stepPage(input: BookletInput, index: number, before: Set<string>): stri
   })
   const picture = input.pictures[index]
   const pic = picture && 'png' in picture ? `<img alt="${esc(`Step ${step.number}`)}" src="data:image/png;base64,${base64(picture.png)}">` : `<div class="none">${esc(picture?.none ?? 'No picture.')}</div>`
-  return `<section class="page step">${box.length > 0 ? `<div class="box">${box.join('')}</div>` : ''}<div class="pic">${pic}</div><div class="foot"><div class="num">${step.number}</div><div class="say"><strong>${esc(step.title)}</strong>${esc(step.words)}</div></div></section>`
+  // The picture has no labels (they would be a few pixels high on paper), so what the step places is said here.
+  const placed = (stageFor(input.steps, index, input.lines).labels ?? []).map((label) => esc(label.text))
+  const caption = placed.length > 0 ? `<p class="placed">Placed in this step: ${placed.join(', ')}</p>` : ''
+  return `<section class="page step">${box.length > 0 ? `<div class="box">${box.join('')}</div>` : ''}<div class="pic">${pic}</div>${caption}<div class="foot"><div class="num">${step.number}</div><div class="say"><strong>${esc(step.title)}</strong>${esc(step.words)}</div></div></section>`
 }
 
 /** One self-contained page with no script: the list, then a page for each step, to read on screen or to print. */
