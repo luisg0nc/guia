@@ -122,6 +122,21 @@ describe('the build', () => {
     expect(((await readList(ctx.out)) as ListFile).reads).toEqual({ a: 1 })
   })
 
+  test('a read item with no good build is one warning, among the warnings in the order of reads', async () => {
+    const { kind, item } = setup({ format: 1, title: 'Lamp', reads: ['a', 'b', 'c'], lines: [], steps: [] })
+    t.addItem('c')
+    t.needs.set('a', new Error('a is slow'))
+    const answer = await build(kind, item, contextOf(1, { a: { number: 1, out: '' } }))
+    expect(answer.ok).toBe(true)
+    const unbuilt = (answer.problems ?? []).filter((p) => p.code === 'unbuilt')
+    expect(unbuilt).toEqual([
+      { severity: 'warning', code: 'unbuilt', message: 'b has no good build yet, so nothing of it is listed' },
+      { severity: 'warning', code: 'unbuilt', message: 'c has no good build yet, so nothing of it is listed' }
+    ])
+    const warnings = (answer.problems ?? []).filter((p) => p.severity === 'warning').map((p) => p.code)
+    expect(warnings).toEqual(['needs', 'unbuilt', 'unbuilt'])
+  })
+
   test('a file that cannot be read fails the build, every problem an error', async () => {
     const { kind, item } = setup({ format: 1, title: 3, reads: ['a', 'a'], lines: [], steps: [{ title: 'x', uses: [1] }] })
     const answer = await build(kind, item, contextOf())

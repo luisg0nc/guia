@@ -64,7 +64,10 @@ async function buildBooklet(host: MainHost, item: ItemInfo, ctx: Context): Promi
   const readAt: Record<string, number> = {}
   for (const id of booklet.reads) {
     const built = reads[id]
-    if (!built) continue
+    if (!built) {
+      problems.push({ severity: 'warning', code: 'unbuilt', message: `${id} has no good build yet, so nothing of it is listed` })
+      continue
+    }
     readAt[id] = built.number
     const got = await needs(project, id, built.number).catch((error: unknown) => {
       problems.push({ severity: 'warning', code: 'needs', message: error instanceof Error ? error.message : String(error) })
