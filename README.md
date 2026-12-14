@@ -71,7 +71,7 @@ guia has no engine, so there is nothing else to install.
 
 ### Install
 
-The [MOLDA package](https://github.com/luisg0nc/molda/releases/latest) of a release that names guia comes with it. To
+The [MOLDA package](https://github.com/luisg0nc/molda/releases/latest) comes with guia from MOLDA 1.4.0 on. To
 add another version, open the Toolkits room with no project open and press "Add a toolkit". Then give it a
 [release's](https://github.com/luisg0nc/guia/releases) `guia-<version>.tgz`, either as a file or as its `https`
 address. When MOLDA has two versions of guia, it runs the newer one that it can load.
