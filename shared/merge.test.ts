@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Need } from '@molda/sdk'
 import { changeWords, checkSteps, listChanges, mergeLines, verdictOf } from './merge'
+import { stageFor } from './stage'
 import { DEFAULT_LIFT } from './types'
 import type { LineEntry, ListLine, StepEntry } from './types'
 
@@ -149,9 +150,18 @@ describe('checkSteps', () => {
     expect(got.steps[0]).toMatchObject({ words: 'W', camera: cam, lift: [1, 1, 1] })
   })
 
-  it('warns of a place that is not read', () => {
-    const got = checkSteps([{ title: 'T', places: ['a', 'zzz/x'] }], [], ['a'])
-    expect(got.problems).toContainEqual({ severity: 'warning', code: 'place', message: 'Step 1 places zzz/x, which this booklet does not read' })
+  it('warns of a place that is not read, and leaves it out of the step', () => {
+    const got = checkSteps([{ title: 'T', places: ['a', 'zzz/x', 'chasis'] }], [], ['a'])
+    expect(got.problems).toContainEqual({ severity: 'warning', code: 'place', message: 'Step 1 places zzz/x, which this booklet does not read: it is left out of the step' })
+    expect(got.problems).toContainEqual({ severity: 'warning', code: 'place', message: 'Step 1 places chasis, which this booklet does not read: it is left out of the step' })
+    expect(got.steps[0]!.places).toEqual(['a'])
+  })
+
+  it('a typo in a place of one step does not stop the stage of the steps after it', () => {
+    const got = checkSteps([{ title: 'One', places: ['chasis'] }, { title: 'Two', places: ['chassis'] }], [], ['chassis'])
+    const items = (at: number) => stageFor(got.steps, at, []).items
+    expect(items(0)).toEqual([])
+    expect(items(1)).toEqual(['chassis'])
   })
 
   it('warns of a use of a missing line and drops it', () => {

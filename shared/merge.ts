@@ -158,10 +158,13 @@ export function checkSteps(entries: StepEntry[], lines: ListLine[], reads: strin
 
   const steps = entries.map((entry, index): Step => {
     const number = index + 1
-    const places = entry.places ?? []
-    for (const place of places) {
-      placed.add(itemOf(place))
-      if (!readSet.has(itemOf(place))) problems.push(warning('place', `Step ${number} places ${place}, which this booklet does not read`))
+    // A place of an item the booklet does not read is left out: the host refuses a stage that names an item it cannot draw.
+    const places: string[] = []
+    for (const place of entry.places ?? []) {
+      if (readSet.has(itemOf(place))) {
+        placed.add(itemOf(place))
+        places.push(place)
+      } else problems.push(warning('place', `Step ${number} places ${place}, which this booklet does not read: it is left out of the step`))
     }
     const uses: Step['uses'] = []
     for (const use of entry.uses ?? []) {
