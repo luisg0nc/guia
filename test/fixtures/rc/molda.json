@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "name": "rc",
+  "toolkits": ["example", "guia"],
+  "items": [
+    { "id": "chassis", "toolkit": "example", "kind": "note", "folder": "chassis", "frame": { "position": [0, 0, 0], "rotation": [0, 0, 0] } },
+    { "id": "mount", "toolkit": "example", "kind": "note", "folder": "mount", "frame": { "position": [40, 0, 0], "rotation": [0, 0, 0] } },
+    { "id": "booklet", "toolkit": "guia", "kind": "booklet", "folder": "booklet" }
+  ],
+  "links": []
+}

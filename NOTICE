@@ -1,0 +1,11 @@
+guia
+Copyright 2026 the guia authors.
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The fonts in fonts/ are bundled so that the page and the exported booklet need to fetch nothing. Each is under the
+SIL Open Font License, Version 1.1, and its text is in fonts/:
+
+- Barlow and Barlow Semi Condensed, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow).
+  fonts/OFL-Barlow.txt.
+- IBM Plex Mono, Copyright 2017 IBM Corp. (https://github.com/IBM/plex).
+  fonts/OFL-IBM-Plex-Mono.txt.

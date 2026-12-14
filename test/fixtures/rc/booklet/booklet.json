@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "title": "RC car",
+  "reads": ["chassis", "mount"],
+  "lines": [],
+  "steps": [
+    {
+      "title": "Lay the chassis",
+      "words": "Put the chassis flat on the bench. Screw four bolts in at the corners.",
+      "places": ["chassis"],
+      "uses": [{ "line": "example:bolt", "count": 4 }]
+    },
+    {
+      "title": "Fit the motor mount",
+      "words": "Set the mount on the chassis and screw it down with two bolts. Then press the motor into it.",
+      "places": ["mount"],
+      "uses": [{ "line": "example:bolt", "count": 2 }, "example:motor"]
+    }
+  ]
+}
