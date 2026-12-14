@@ -136,3 +136,76 @@ describe('rebuild', () => {
     expect(t.requests).toEqual([{ item: 'guide', note: 'Rebuild from the booklet' }])
   })
 })
+
+describe('edit', () => {
+  const read = async (): Promise<{ text: string; sha256: string }> => (await t.host.items.readSource!(t.project, 'guide', 'booklet.json'))
+  const bookletFile = (): string => join(t.project.dir, 'guide', 'booklet.json')
+
+  test('a valid edit calls writeSource once, with the new text over the sha it read, and answers the new sha', async () => {
+    setup()
+    const { sha256 } = await read()
+    const answer = (await t.call('edit', { item: 'guide', was: sha256, edit: { op: 'add', after: 0, title: 'Wire it', words: 'Tight.' } })) as { sha256: string }
+    expect(t.writes).toHaveLength(1)
+    expect(t.writes[0]).toMatchObject({ item: 'guide', path: 'booklet.json', was: sha256 })
+    expect(JSON.parse(t.writes[0]!.text).steps.map((s: { title: string }) => s.title)).toEqual(['Fit the base', 'Wire it'])
+    expect(t.writes[0]!.text.endsWith('\n')).toBe(true)
+    expect(answer.sha256).toBe((await read()).sha256)
+  })
+
+  test('what guia does not know of in the file stays', async () => {
+    setup()
+    writeFileSync(bookletFile(), JSON.stringify({ format: 1, title: 'Lamp', reads: [], lines: [{ key: 'a/bolt', count: 5, name: 'Bolt' }], steps: [{ title: 'One' }] }))
+    await t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'line', key: 'a/bolt', fields: { count: 6 } } })
+    expect(JSON.parse(t.writes[0]!.text).lines).toEqual([{ key: 'a/bolt', count: 6, name: 'Bolt' }])
+  })
+
+  test('a stale sha is refused before any write, in the main side\'s words', async () => {
+    setup()
+    const { sha256 } = await read()
+    writeFileSync(bookletFile(), BOOKLET.replace('Lamp', 'Lamp 2'))
+    await expect(t.call('edit', { item: 'guide', was: sha256, edit: { op: 'remove', index: 0 } })).rejects.toThrow('booklet.json changed since the page read it. The page shows it again.')
+    expect(t.writes).toEqual([])
+  })
+
+  test('an older app with no writeSource is told so, and nothing is read or written', async () => {
+    setup()
+    const { sha256 } = await read()
+    t.withoutSources()
+    await expect(t.call('edit', { item: 'guide', was: sha256, edit: { op: 'remove', index: 0 } })).rejects.toThrow('Changing the booklet here needs a MOLDA whose SDK is 1.3 or later.')
+  })
+
+  test('a file that cannot be read is not changed, and the first problem is said', async () => {
+    setup()
+    writeFileSync(bookletFile(), '{"title": 3}')
+    await expect(t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'remove', index: 0 } })).rejects.toThrow(/^booklet\.json cannot be read, so the page cannot change it: title must be/)
+    expect(t.writes).toEqual([])
+  })
+
+  test('a result that does not read is refused with its problem, and nothing is written', async () => {
+    setup()
+    await expect(t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'step', index: 0, title: '', words: '' } })).rejects.toThrow(/^steps\[0\]\.title must be/)
+    await expect(t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'line', key: 'a/b', fields: { count: -1 } } })).rejects.toThrow(/^lines\[0\]\.count must be/)
+    expect(t.writes).toEqual([])
+  })
+
+  test('an index out of range, an edit that cannot be read and a missing sha throw in words', async () => {
+    setup()
+    const was = (await read()).sha256
+    await expect(t.call('edit', { item: 'guide', was, edit: { op: 'remove', index: 4 } })).rejects.toThrow('There is no step 5')
+    await expect(t.call('edit', { item: 'guide', was, edit: { op: 'nope' } })).rejects.toThrow('That change cannot be read')
+    await expect(t.call('edit', { item: 'guide', edit: { op: 'remove', index: 0 } })).rejects.toThrow('That change cannot be read')
+    expect(t.writes).toEqual([])
+  })
+
+  test('a refusal of the host is passed on in its words', async () => {
+    setup()
+    const was = (await read()).sha256
+    t.host.items.writeSource = () => Promise.reject(new Error('The agent is working on a turn'))
+    await expect(t.call('edit', { item: 'guide', was, edit: { op: 'remove', index: 0 } })).rejects.toThrow('The agent is working on a turn')
+  })
+
+  test('another toolkit\'s item is refused', async () => {
+    setup()
+    await expect(t.call('edit', { item: 'a', was: 'x', edit: { op: 'remove', index: 0 } })).rejects.toThrow('a is not a booklet')
+  })
+})

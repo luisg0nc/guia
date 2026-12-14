@@ -2,7 +2,8 @@
 // changes to booklet.json. Each op names its item, and the item has to be a booklet of guia in the open project.
 
 import type { ItemInfo, MainHost, ProjectRef } from '@molda/sdk'
-import { ITEM_ID } from '../shared/booklet'
+import { bookletText, ITEM_ID, readBooklet } from '../shared/booklet'
+import { applyEdit, readEdit } from '../shared/edits'
 import type { PageData, Ticks } from '../shared/types'
 import { newestGood, readList, readSteps, readTicks, writeTicks } from './files'
 
@@ -84,9 +85,32 @@ function rebuild(host: MainHost, body: unknown, project: ProjectRef | null): nul
   return null
 }
 
+/** The person's change to booklet.json: read as it is now, applied, checked, and written over the bytes the page read. */
+async function edit(host: MainHost, body: unknown, project: ProjectRef | null): Promise<{ sha256: string }> {
+  const { project: open, item } = itemOf(host, body, project)
+  const { readSource, writeSource } = host.items
+  // Both members are optional, from 1.3 on: an older app has neither.
+  if (!readSource || !writeSource) throw new Error(NO_SOURCES)
+  const was = isObject(body) ? body.was : undefined
+  if (typeof was !== 'string') throw new Error('That change cannot be read')
+  const change = readEdit(isObject(body) ? body.edit : undefined)
+  return inTurn(`${open.id}/${item.id}`, async () => {
+    const now = await readSource(open, item.id, FILE)
+    if (now.sha256 !== was) throw new Error('booklet.json changed since the page read it. The page shows it again.')
+    const before = readBooklet(now.text)
+    if (!before.ok) throw new Error(`booklet.json cannot be read, so the page cannot change it: ${before.problems[0]}`)
+    // The parsed JSON is changed, not the booklet that was read from it, so that what guia does not know of stays.
+    const after = applyEdit(JSON.parse(now.text) as Record<string, unknown>, change)
+    const checked = readBooklet(JSON.stringify(after))
+    if (!checked.ok) throw new Error(checked.problems[0])
+    return writeSource(open, item.id, { path: FILE, text: bookletText(after), was })
+  })
+}
+
 /** Registers what the page asks of this side. */
 export function registerPage(host: MainHost): void {
   host.ui.handle('booklet', (body, { project }) => bookletPage(host, body, project))
   host.ui.handle('tick', (body, { project }) => tick(host, body, project))
+  host.ui.handle('edit', (body, { project }) => edit(host, body, project))
   host.ui.handle('rebuild', (body, { project }) => rebuild(host, body, project))
 }
