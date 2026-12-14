@@ -65,6 +65,34 @@ describe('stageFor', () => {
   })
 })
 
+describe('stageFor within the host\'s limits', () => {
+  it('keeps the first 200 items, and of what names the others, only what stays', () => {
+    const items = Array.from({ length: 230 }, (_, i) => `i${i}`)
+    const got = stageFor([step(1, items.slice(0, 220)), step(2, [...items.slice(220), 'i0/x'])], 0, [])
+    expect(got.items).toHaveLength(200)
+    expect(got.items[0]).toBe('i0')
+    expect(got.items.at(-1)).toBe('i199')
+    const kept = new Set(got.items)
+    expect(Object.keys(got.moves!).every((ref) => kept.has(ref.split('/')[0]!))).toBe(true)
+    expect(got.emphasis!.every((ref) => kept.has(ref.split('/')[0]!))).toBe(true)
+    expect(got.labels!.every((label) => kept.has(label.ref.split('/')[0]!))).toBe(true)
+    expect(got.hidden!.every((ref) => kept.has(ref.split('/')[0]!))).toBe(true)
+  })
+
+  it('keeps the first 500 hidden refs', () => {
+    const later = Array.from({ length: 600 }, (_, i) => `a/part-${i}`)
+    const steps = [step(1, ['a']), ...Array.from({ length: 12 }, (_, k) => step(k + 2, later.slice(k * 50, k * 50 + 50)))]
+    const got = stageFor(steps, 0, [])
+    expect(got.hidden).toHaveLength(500)
+    expect(got.hidden![0]).toBe('a/part-0')
+  })
+
+  it('writes a label on one line, whatever a name holds', () => {
+    const odd = line('m', { group: 'make', name: 'a\tb\u0085c', from: [{ item: 'a', key: 'k', build: 1, count: 1 }] })
+    expect(stageFor([step(1, ['a'])], 0, [odd]).labels).toEqual([{ ref: 'a', text: 'a b c' }])
+  })
+})
+
 describe('litLines', () => {
   const lines = [
     line('used'),

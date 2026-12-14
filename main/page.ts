@@ -2,7 +2,7 @@
 // changes to booklet.json. Each op names its item, and the item has to be a booklet of guia in the open project.
 
 import type { ItemInfo, MainHost, ProjectRef } from '@molda/sdk'
-import { bookletText, ITEM_ID, readBooklet } from '../shared/booklet'
+import { bookletText, ITEM_ID, readBooklet, withoutBom } from '../shared/booklet'
 import { applyEdit, readEdit } from '../shared/edits'
 import type { Edit } from '../shared/edits'
 import type { PageData, Ticks } from '../shared/types'
@@ -110,7 +110,7 @@ async function edit(host: MainHost, body: unknown, project: ProjectRef | null): 
       if (good.sources[FILE] !== now.sha256) throw new Error(`${FILE} has changed since build #${good.number}, so its steps cannot be changed by number. Build it again first.`)
     }
     // The parsed JSON is changed, not the booklet that was read from it, so that what guia does not know of stays.
-    const after = applyEdit(JSON.parse(now.text) as Record<string, unknown>, change)
+    const after = applyEdit(JSON.parse(withoutBom(now.text)) as Record<string, unknown>, change)
     const checked = readBooklet(JSON.stringify(after))
     if (!checked.ok) throw new Error(checked.problems[0])
     return writeSource(open, item.id, { path: FILE, text: bookletText(after), was })

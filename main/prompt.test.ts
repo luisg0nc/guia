@@ -43,6 +43,19 @@ describe('promptContext', () => {
     expect(await ask()).toBe('guide changed at its last build: 2 new, 1 gone.')
   })
 
+  test('the change is told once for each build, and again for the next one', async () => {
+    setup()
+    t.addItem('guide', 'booklet', 'guia')
+    t.states.set('guide', { behind: ['chassis'] })
+    t.addRecord('guide', { number: 1, data: { steps: 1, things: 1, change: '1 new' } })
+    const out = 'guide is out of date: chassis built since. Its list changes when it is built again.'
+    expect(await ask()).toBe(`${out}\nguide changed at its last build: 1 new.`)
+    expect(await ask()).toBe(out)
+    t.addRecord('guide', { number: 2, data: { steps: 1, things: 2, change: '1 count changed' } })
+    expect(await ask()).toBe(`${out}\nguide changed at its last build: 1 count changed.`)
+    expect(await ask()).toBe(out)
+  })
+
   test('both, for each booklet of guia in turn; other items and toolkits are passed over', async () => {
     setup()
     t.addItem('guide', 'booklet', 'guia')

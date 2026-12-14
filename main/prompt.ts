@@ -15,7 +15,7 @@ function changeOf(host: MainHost, project: ProjectRef, itemId: string): string {
 }
 
 /** The lines for the project's booklets of this toolkit; '' for none. */
-export function promptLines(host: MainHost, project: ProjectRef): string {
+export function promptLines(host: MainHost, project: ProjectRef, told: Map<string, number> = new Map()): string {
   const lines: string[] = []
   for (const item of host.items.list(project)) {
     if (item.toolkit !== host.toolkit.id || item.kind !== 'booklet') continue
@@ -26,13 +26,21 @@ export function promptLines(host: MainHost, project: ProjectRef): string {
     } catch (error) {
       host.log(`guia: the state of ${item.id} was not read for the prompt: ${error instanceof Error ? error.message : String(error)}`)
     }
+    const good = newestGood(host, project, item.id)
     const change = changeOf(host, project, item.id)
-    if (change !== '') lines.push(`${item.id} changed at its last build: ${change}.`)
+    // A build's change is said once, not with every prompt until the next build.
+    const key = `${project.id}/${item.id}`
+    if (good !== null && change !== '' && told.get(key) !== good.number) {
+      lines.push(`${item.id} changed at its last build: ${change}.`)
+      told.set(key, good.number)
+    }
   }
   return lines.join('\n')
 }
 
 /** Registers the line. */
 export function registerPrompt(host: MainHost): void {
-  host.session.contribute({ promptContext: (project) => promptLines(host, project) })
+  // What was told, by project and item: the number of the build whose change it was. Kept in memory, for this run.
+  const told = new Map<string, number>()
+  host.session.contribute({ promptContext: (project) => promptLines(host, project, told) })
 }

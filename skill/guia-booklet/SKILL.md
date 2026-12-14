@@ -49,7 +49,8 @@ first. The item starts with an empty `booklet.json`.
 
 A line's id is the `same` its toolkit gave it, such as `lcsc:C50506`, else `<item>/<key>`, else the `key` of your own
 line. Read the ids with `mcp__molda__guia_list`: they are in brackets at the end of each line. Use them in `uses` and
-in corrections.
+in corrections. A thing that two items both name with the same `same` but another group or unit gets `#2`, `#3` after
+it, by the order of `reads`: reordering `reads` can move a correction or a tick to the other one.
 
 ## Writing the steps
 

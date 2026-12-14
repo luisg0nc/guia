@@ -2,6 +2,7 @@
 // `lines`; and the words and checks that go with it. Pure, no host.
 
 import type { BuildProblem, Need } from '@molda/sdk'
+import { itemOf } from './ref'
 import { litLines } from './stage'
 import { DEFAULT_LIFT } from './types'
 import type { Group, LineEntry, ListLine, Step, StepEntry } from './types'
@@ -143,9 +144,6 @@ export function verdictOf(steps: number, things: number, change: string): string
   return change === '' ? base : `${base}; ${change}`
 }
 
-/** The item a place is of: the whole of it, or what is before its `/`. */
-export const itemOf = (place: string): string => place.split('/')[0]!
-
 /**
  * The steps of the file as `Step`s, with the problems the build says: a place of an item that is not read, a use of a
  * line that is not in the list (dropped), a read item no step places, and a line no step lights.
@@ -184,7 +182,9 @@ export function checkSteps(entries: StepEntry[], lines: ListLine[], reads: strin
   if (steps.length === 0) {
     problems.push(info('steps', 'No steps yet'))
   } else {
-    for (const item of reads) if (!placed.has(item)) problems.push(warning('unplaced', `No step places ${item}`))
+    // Only an item with something to make is asked for a step: a bought part or a room has none, and may stay out of the stage.
+    const makes = new Set(lines.filter((line) => line.group === 'make').flatMap((line) => line.from.map((f) => f.item)))
+    for (const item of reads) if (makes.has(item) && !placed.has(item)) problems.push(warning('unplaced', `No step places ${item}`))
     // A line a step lights is used: what it uses, what it makes of an item it places whole, a line of a ref it places.
     const lit = new Set(steps.flatMap((step) => [...litLines(step, lines)]))
     for (const line of lines) if (!lit.has(line.id)) problems.push(info('unused', `No step uses ${line.name}`))

@@ -126,7 +126,9 @@ build.
 ```
 
 - `reads` names the items. A line of an item has an id: the word its toolkit gave it for the thing itself, such as
-  `lcsc:C50506`, else `<item>/<key>`. `guia_list` shows the ids.
+  `lcsc:C50506`, else `<item>/<key>`. `guia_list` shows the ids. A thing that two items both name with the same word but
+  another group or unit gets `#2`, `#3` after it, by the order of `reads`, so putting `reads` in another order can move a
+  correction or a tick to the other one.
 - A line in `lines` that matches no gathered line is the booklet's own and needs `group`, `count` and `name`. One whose
   `key` is a gathered line's id corrects it, and gives only what changes, or `omit: true`. The correction stays when the
   toolkit's answer changes. One whose gathered line has gone is counted in the build's note, not an error.

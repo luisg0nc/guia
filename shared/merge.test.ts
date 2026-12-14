@@ -170,12 +170,18 @@ describe('checkSteps', () => {
     expect(got.steps[0]!.uses).toEqual([{ line: 'bolt', count: 4 }])
   })
 
-  it('warns of a read item no step places, and informs of a line no step uses', () => {
-    const got = checkSteps([{ title: 'T', places: ['a/lid'], uses: ['bolt'] }], lines, ['a', 'b'])
+  it('warns of a read item with something to make that no step places, and informs of a line no step uses', () => {
+    const made: ListLine[] = [...lines, { id: 'b/body', group: 'make', count: 1, name: 'Body', for: ['b'], from: [{ item: 'b', key: 'body', build: 1, count: 1 }] }]
+    const got = checkSteps([{ title: 'T', places: ['a/lid'], uses: ['bolt', 'b/body'] }], made, ['a', 'b'])
     expect(got.problems).toEqual([
       { severity: 'warning', code: 'unplaced', message: 'No step places b' },
       { severity: 'info', code: 'unused', message: 'No step uses Glue' }
     ])
+  })
+
+  it('does not ask a step to place a read item that has nothing to make', () => {
+    const got = checkSteps([{ title: 'T', places: ['a'], uses: ['bolt', 'a/glue'] }], lines, ['a', 'b'])
+    expect(got.problems).toEqual([])
   })
 
   it('counts a make line of an item a step places whole as used, and a line of a ref it places', () => {

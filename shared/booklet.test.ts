@@ -85,7 +85,7 @@ describe('readBooklet', () => {
 
   it('holds a line to its rules', () => {
     const bad = (line: unknown) => problems({ title: 'x', reads: [], lines: [line] })
-    expect(bad({ key: '' })).toEqual(['lines[0].key must be 1 to 100 printable characters with no space'])
+    expect(bad({ key: '' })).toEqual(['lines[0].key must be 1 to 200 printable characters with no space'])
     expect(bad({ key: 'k', count: 0 })).toEqual(['lines[0].count must be a number above 0 and at most 1e9'])
     expect(bad({ key: 'k', count: 1e9 + 1 })).toEqual(['lines[0].count must be a number above 0 and at most 1e9'])
     expect(bad({ key: 'k', unit: '' })).toEqual(['lines[0].unit must be 1 to 20 characters on one line'])
@@ -97,6 +97,27 @@ describe('readBooklet', () => {
     expect(bad({ key: 'k', supplier: { id: 'x' } })).toEqual(['lines[0].supplier.name must be 1 to 120 characters on one line'])
     expect(bad({ key: 'k', supplier: { name: 'S', colour: 1 } })).toEqual(['lines[0].supplier.colour is not known'])
     expect(bad('k')).toEqual(['lines[0] must be an object with a key'])
+  })
+
+  it('refuses a tab or another control character in a name, a title or a place, which the host refuses in a label', () => {
+    expect(problems({ title: 'x', reads: [], lines: [{ key: 'k', name: 'a\tb' }] })).toEqual(['lines[0].name must be 1 to 120 characters on one line'])
+    expect(problems({ title: 'a\u0001', reads: [] })).toEqual(['title must be 1 to 120 characters on one line'])
+    expect(problems({ title: 'x', reads: [], steps: [{ title: 's\u007f' }] })).toEqual(['steps[0].title must be 1 to 120 characters on one line'])
+    expect(problems({ title: 'x', reads: [], steps: [{ title: 's', places: ['a/b\u0001'] }] })[0]).toMatch(/^steps\[0\]\.places\[0\] must be an item id/)
+    expect(problems({ title: 'x', reads: [], steps: [{ title: 's', places: ['a/b\u0085c'] }] })[0]).toMatch(/^steps\[0\]\.places\[0\] must be an item id/)
+  })
+
+  it('takes a line key of up to 200 characters, as long as an item id, a slash and a long key can make', () => {
+    const id = `${'a'.repeat(40)}/${'k'.repeat(100)}`
+    expect(id).toHaveLength(141)
+    expect(read({ title: 'x', reads: [], lines: [{ key: id, omit: true }], steps: [{ title: 's', uses: [id, { line: `${'s'.repeat(150)}#2`, count: 1 }] }] }).ok).toBe(true)
+    expect(problems({ title: 'x', reads: [], lines: [{ key: 'k'.repeat(201) }] })).toEqual(['lines[0].key must be 1 to 200 printable characters with no space'])
+    expect(problems({ title: 'x', reads: [], steps: [{ title: 's', uses: ['k'.repeat(201)] }] })).toEqual(['steps[0].uses[0] must be 1 to 200 printable characters with no space'])
+  })
+
+  it('reads a file that begins with a byte order mark', () => {
+    const read = readBooklet(`\uFEFF${JSON.stringify({ format: 1, title: 'x', reads: [], lines: [], steps: [] })}`)
+    expect(read.ok).toBe(true)
   })
 
   it('holds a step to its rules', () => {

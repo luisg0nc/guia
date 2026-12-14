@@ -13,9 +13,13 @@ const MOST_USES = 100
 
 /** An item id, as a kind's folder is named. */
 export const ITEM_ID = /^[a-z][a-z0-9-]{0,39}$/
+/** The longest line key: a gathered line is `<item>/<key>`, 40 + 1 + 100, and a variant adds `#n`. */
+export const MOST_KEY = 200
 /** A line's key: printable ASCII with no space. */
-export const LINE_KEY = /^[\x21-\x7e]{1,100}$/
-const PLACE = /^[a-z][a-z0-9-]{0,39}(\/\S+)?$/
+export const LINE_KEY = new RegExp(`^[\\x21-\\x7e]{1,${MOST_KEY}}$`)
+/** A place has no space and no control character: the host refuses either in a label. */
+const PLACE = /^[a-z][a-z0-9-]{0,39}(\/[^\s\p{Cc}]+)?$/u
+const CONTROL = /\p{Cc}/u
 
 /** A run of what ends a line: a newline, a return, and Unicode's line and paragraph separators. */
 const LINE_BREAKS = /[\n\r\p{Zl}\p{Zp}]+/u
@@ -23,7 +27,7 @@ const oneLine = (value: string): string => value.split(LINE_BREAKS).join(' ')
 
 const isText = (value: unknown): value is string => typeof value === 'string'
 const isLine = (longest: number) => (value: unknown): boolean =>
-  isText(value) && value.trim() !== '' && value.length <= longest && !LINE_BREAKS.test(value)
+  isText(value) && value.trim() !== '' && value.length <= longest && !LINE_BREAKS.test(value) && !CONTROL.test(value)
 const isNumberWithin = (value: unknown, limit: number): value is number =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit
 const isCount = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1e9
@@ -38,7 +42,7 @@ const COUNT_MUST = 'must be a number above 0 and at most 1e9'
 const line = (longest: number) => check<string>(isLine(longest), LINE_MUST(longest))
 const count = check<number>(isCount, COUNT_MUST)
 const words = (longest: number) => check<string>((v) => isText(v) && v.length <= longest, `must be at most ${longest} characters`)
-const lineKey = check<string>((v) => isText(v) && LINE_KEY.test(v), 'must be 1 to 100 printable characters with no space')
+const lineKey = check<string>((v) => isText(v) && LINE_KEY.test(v), `must be 1 to ${MOST_KEY} printable characters with no space`)
 const vec = (limit: string) => check<Vec3>(isVec(Number(limit)), `must be three numbers, none more than ${limit} from 0`)
 
 const OBJECT_WITH = (what: string) => ({ error: `must be an object with ${what}` })
@@ -77,7 +81,7 @@ const useObject = z
 /** A line key, or an object with a line and a count: told apart by what it is, so that a problem of the object is its own. */
 const use = z.custom<string | { line: string; count: number }>().superRefine((value, ctx) => {
   if (isText(value)) {
-    if (!LINE_KEY.test(value)) ctx.addIssue({ code: 'custom', message: 'must be 1 to 100 printable characters with no space' })
+    if (!LINE_KEY.test(value)) ctx.addIssue({ code: 'custom', message: `must be 1 to ${MOST_KEY} printable characters with no space` })
   } else if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     const read = useObject.safeParse(value)
     if (!read.success) {
@@ -155,11 +159,14 @@ const schema = z
 /** `['steps', 2, 'uses', 0]` as `steps[2].uses[0]`. */
 const where = (path: PropertyKey[]): string => path.map((key, i) => (typeof key === 'number' ? `[${key}]` : `${i ? '.' : ''}${oneLine(String(key))}`)).join('')
 
+/** The text without the byte order mark an editor may have put first: JSON.parse refuses it. */
+export const withoutBom = (text: string): string => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
+
 /** What a text of `booklet.json` comes to: the booklet, or every problem that stops it, one line each, each naming its place. */
 export function readBooklet(text: string): { ok: true; booklet: Booklet } | { ok: false; problems: string[] } {
   let value: unknown
   try {
-    value = JSON.parse(text)
+    value = JSON.parse(withoutBom(text))
   } catch (error) {
     return { ok: false, problems: [`booklet.json is not JSON: ${oneLine(error instanceof Error ? error.message : String(error))}`] }
   }

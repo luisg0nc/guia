@@ -18,6 +18,18 @@ describe('tickOf', () => {
   })
 })
 
+describe('ticks of lines with names an object already has', () => {
+  it('does not see a tick that is inherited', () => {
+    expect(tickOf(line('constructor', 1), {})).toEqual({ ticked: false })
+    expect(tickOf(line('toString', 1), {})).toEqual({ ticked: false })
+    expect(inHand([line('__proto__', 1), line('hasOwnProperty', 1)], {})).toEqual({ have: 0, of: 2 })
+  })
+  it('sees a tick of an own line keyed __proto__, as it comes from JSON', () => {
+    const ticks = JSON.parse(`{"__proto__": {"count": 1, "at": "x"}}`) as Ticks
+    expect(tickOf(line('__proto__', 1), ticks)).toEqual({ ticked: true })
+  })
+})
+
 describe('tickWords', () => {
   it('says what it had and what it needs', () => {
     expect(tickWords(line('a', 4), { ticked: false, had: 2 })).toBe('had 2, needs 4')

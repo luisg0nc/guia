@@ -50,10 +50,11 @@ export function ticksDir(host: MainHost, project: ProjectRef, itemId: string): P
 /** The ticks of an item; none for a file that is not there, no JSON or not as written here. A bad entry is left out. */
 export async function readTicks(host: MainHost, project: ProjectRef, itemId: string): Promise<Ticks> {
   const dir = await ticksDir(host, project, itemId).catch(() => null)
-  if (dir === null) return {}
+  if (dir === null) return Object.create(null) as Ticks
   const file = await readJson(join(dir, 'ticks.json'))
-  if (!isObject(file)) return {}
-  const ticks: Ticks = {}
+  if (!isObject(file)) return Object.create(null) as Ticks
+  // No prototype, so that a line keyed `__proto__` is a tick like any other, and `constructor` is none.
+  const ticks: Ticks = Object.create(null) as Ticks
   for (const [id, tick] of Object.entries(file)) {
     if (isObject(tick) && typeof tick.count === 'number' && Number.isFinite(tick.count) && typeof tick.at === 'string') ticks[id] = { count: tick.count, at: tick.at }
   }

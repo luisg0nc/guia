@@ -9,7 +9,8 @@ export const countWords = (line: Pick<ListLine, 'count' | 'unit'>): string => (l
 
 /** Ticked only while the tick covers the line's count; `had` is what an older tick covered. */
 export function tickOf(line: ListLine, ticks: Ticks): TickState {
-  const tick = ticks[line.id]
+  // Only an own entry is a tick: `constructor` and the like are an object's own, not a line's.
+  const tick = Object.hasOwn(ticks, line.id) ? ticks[line.id] : undefined
   if (!tick) return { ticked: false }
   if (tick.count >= line.count) return { ticked: true }
   return { ticked: false, had: tick.count }

@@ -133,6 +133,20 @@ describe('tick', () => {
     expect(Object.keys((await t.call('booklet', { item: 'guide' }) as PageData).ticks).sort()).toEqual(['bolt', 'nut'])
   })
 
+  test('an own line keyed __proto__ keeps its tick, and a key an object has already is no tick', async () => {
+    const item = setup()
+    const out = t.outs.get('guide#1')!
+    writeFileSync(join(out, 'list.json'), JSON.stringify({ format: 1, title: 'Lamp', lines: [line('bolt', 4)], omitted: [], reads: {} }).replace('"id":"bolt"', '"id":"__proto__"'))
+    const answer = (await t.call('tick', { item: 'guide', line: '__proto__', on: true })) as Ticks
+    expect(Object.hasOwn(answer, '__proto__')).toBe(true)
+    const again = await readTicks(t.host, t.project, item.id)
+    expect(Object.hasOwn(again, '__proto__')).toBe(true)
+    expect(Object.keys(again)).toEqual(['__proto__'])
+    expect(Object.hasOwn(((await t.call('booklet', { item: 'guide' })) as PageData).ticks, '__proto__')).toBe(true)
+    const off = (await t.call('tick', { item: 'guide', line: '__proto__', on: false })) as Ticks
+    expect(Object.keys(off)).toEqual([])
+  })
+
   test('with no cardChanged it still ticks', async () => {
     setup()
     t.withoutCardChanged()
@@ -208,6 +222,14 @@ describe('edit', () => {
       registerPage(t.host)
       await expect(t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'remove', index: 0 } })).rejects.toThrow('booklet.json has not been built yet, so its steps cannot be changed by number. Build it first.')
     })
+  })
+
+  test('a file that begins with a byte order mark is read and changed, and written without it', async () => {
+    setup()
+    writeFileSync(bookletFile(), `\uFEFF${BOOKLET}`)
+    await t.call('edit', { item: 'guide', was: (await read()).sha256, edit: { op: 'line', key: 'a/bolt', fields: { count: 6 } } })
+    expect(t.writes[0]!.text.startsWith('{')).toBe(true)
+    expect(JSON.parse(t.writes[0]!.text).lines).toEqual([{ key: 'a/bolt', count: 6 }])
   })
 
   test('what guia does not know of in the file stays', async () => {
