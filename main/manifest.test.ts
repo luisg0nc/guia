@@ -26,3 +26,9 @@ test('it names the one kind and its two views', () => {
   expect(result.manifest.views.map((v) => v.id)).toEqual(['steps', 'list'])
   expect(result.manifest.description.length).toBeLessThanOrEqual(140)
 })
+
+test('a new project starts with it switched off, until it comes out at 1.0', () => {
+  const result = parseManifest(read('../toolkit.json'))
+  if (!result.ok) throw new Error(result.problems.join('; '))
+  expect(result.manifest.startsOff).toBe(true)
+})

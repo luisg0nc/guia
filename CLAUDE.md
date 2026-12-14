@@ -5,6 +5,7 @@ booklet: what a project's items need to buy, order and make, added up into one l
 the project together. It is shown in the window and exported as a web page and a CSV. TypeScript only, no engine.
 Apache-2.0. The toolkit's id is `guia`, its kind is `booklet`.
 
+It comes out at 1.0: until then `toolkit.json` says `"startsOff": true`, so a new project starts with it switched off.
 It is written against `@molda/sdk` 1.4 alone. MOLDA's own guide to the contract is
 `docs/toolkits.md` in `github.com/luisg0nc/molda`.
 

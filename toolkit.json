@@ -6,6 +6,7 @@
   "description": "A project's booklet: what to buy, order and make, and the steps to put it together",
   "icon": { "light": "icons/guia.svg" },
   "items": [{ "kind": "booklet", "name": "Booklet" }],
+  "startsOff": true,
   "dependsOn": [],
   "main": "dist/main.js",
   "ui": "dist/ui.js",
