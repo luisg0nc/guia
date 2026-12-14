@@ -29,8 +29,14 @@ The same on an Apple silicon Mac. MOLDA says of itself that a chat with Claude w
 
 ## What has been checked
 
-Nothing of the above yet. The unit tests (`pnpm test`) cover the file's reading, the merge, the ticks, the stages, the
-page's edits, the page itself over a stand-in host, the tools, the prompt's line and the export's HTML and CSV.
+On Linux, with MOLDA's dev branch at SDK 1.4.0 and the example toolkit, by a test of MOLDA's own harness in a hidden
+window (no Claude, no visible window): the build and its verdict, the card's line and picture on the Map, a tick and
+its file, stepping through both steps with what the view stages, "Keep this angle" written into `booklet.json` and
+the build after it, both tools' answers with a picture, and the export's two files. Not yet: steps 4, 5 and 7 as
+written, printing to PDF, and anything on a Mac.
+
+The unit tests (`pnpm test`) cover the file's reading, the merge, the ticks, the stages, the page's edits, the page
+itself over a stand-in host, the tools, the prompt's line and the export's HTML and CSV.
 
 ## Waiting on MOLDA
 
