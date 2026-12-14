@@ -110,7 +110,7 @@ export function stepsView(host: UiHost): ViewDef {
         const canEdit = session.canEdit
         // A step is named by its number, which means what it says only against the file the steps were made from.
         const frozen = !canEdit || session.busy || !session.stepsAreFile
-        stale.hidden = !(canEdit && !session.busy && !session.stepsAreFile && data.build !== null)
+        stale.hidden = !(canEdit && !session.busy && !session.stepsAreFile && !session.ownWrite && data.build !== null)
         stale.textContent = stale.hidden ? '' : `These steps are from build #${data.build}. booklet.json has changed since, so they cannot be changed here until it is built again.`
 
         renderList(listEl, data, {

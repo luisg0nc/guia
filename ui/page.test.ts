@@ -300,8 +300,42 @@ describe('the steps view', () => {
       return { sha256: 'c'.repeat(64) }
     }
     button(el, 'Keep this angle').click()
+    await vi.waitFor(() => expect(button(el, 'Keep this angle').disabled).toBe(true))
+    // The file is the page's own write, so the controls are held and nothing is said of it.
+    expect((el.querySelector('.guia-stale') as HTMLElement).hidden).toBe(true)
+  })
+
+  it('holds the steps, with no note, right after a move, before the page is read again', async () => {
+    const { el, rig } = await mounted()
+    await flush()
+    rig.handlers.booklet = () => new Promise(() => {}) as never
+    button(el, 'More').click()
+    button(el, 'Move later').click()
+    await vi.waitFor(() => expect(button(el, 'Keep this angle').disabled).toBe(true))
+    expect((el.querySelector('.guia-stale') as HTMLElement).hidden).toBe(true)
+  })
+
+  it('leaves the steps free right after a change of a line, with no note', async () => {
+    const { el, rig } = await mounted()
+    await flush()
+    rig.handlers.booklet = () => new Promise(() => {}) as never
+    button(el, 'Leave out').click()
+    await vi.waitFor(() => expect(rig.of('edit')).toHaveLength(1))
+    await flush()
+    expect((el.querySelector('.guia-stale') as HTMLElement).hidden).toBe(true)
+    expect(button(el, 'Keep this angle').disabled).toBe(false)
+    expect(button(el, 'Edit step').disabled).toBe(false)
+  })
+
+  it('says it when the file was changed by someone else after the page\'s own write', async () => {
+    const { el, rig } = await mounted()
+    rig.handlers.edit = () => ({ sha256: 'c'.repeat(64) })
+    button(el, 'Leave out').click()
+    await flush()
+    rig.data = pageData({ stepsAreFile: false, source: { text: '{}', sha256: 'd'.repeat(64) } })
+    rig.stand({ status: 'ok', number: 3 })
+    button(el, 'Leave out').click()
     await vi.waitFor(() => expect(el.querySelector('.guia-stale')!.textContent).toBe(STALE))
-    expect(button(el, 'Keep this angle').disabled).toBe(true)
   })
 
   it('moves to another step only once the change is made, not when it is refused', async () => {

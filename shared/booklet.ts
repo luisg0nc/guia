@@ -17,8 +17,8 @@ export const ITEM_ID = /^[a-z][a-z0-9-]{0,39}$/
 export const MOST_KEY = 200
 /** A line's key: printable ASCII with no space. */
 export const LINE_KEY = new RegExp(`^[\\x21-\\x7e]{1,${MOST_KEY}}$`)
-/** A place has no space and no control character: the host refuses either in a label. */
-const PLACE = /^[a-z][a-z0-9-]{0,39}(\/[^\s\p{Cc}]+)?$/u
+/** A place has no space and no control character, and no empty part after a slash: the host refuses either in a label. */
+const PLACE = /^[a-z][a-z0-9-]{0,39}(\/[^\s\p{Cc}/]+)*$/u
 const CONTROL = /\p{Cc}/u
 
 /** A run of what ends a line: a newline, a return, and Unicode's line and paragraph separators. */

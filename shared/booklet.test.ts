@@ -107,6 +107,11 @@ describe('readBooklet', () => {
     expect(problems({ title: 'x', reads: [], steps: [{ title: 's', places: ['a/b\u0085c'] }] })[0]).toMatch(/^steps\[0\]\.places\[0\] must be an item id/)
   })
 
+  it('refuses a place with an empty part, and reads one of several parts', () => {
+    for (const place of ['a//', 'a/', 'a/b/', 'a//b']) expect(problems({ title: 'x', reads: [], steps: [{ title: 's', places: [place] }] })[0], place).toMatch(/^steps\[0\]\.places\[0\] must be an item id/)
+    expect(read({ title: 'x', reads: [], steps: [{ title: 's', places: ['a/b/c'] }] }).ok).toBe(true)
+  })
+
   it('takes a line key of up to 200 characters, as long as an item id, a slash and a long key can make', () => {
     const id = `${'a'.repeat(40)}/${'k'.repeat(100)}`
     expect(id).toHaveLength(141)

@@ -8,6 +8,9 @@ import type { Edit } from '../shared/edits'
 import type { PageData, Ticks } from '../shared/types'
 import { wordsOf } from './dom'
 
+/** The changes that name a step by its number. */
+const BY_NUMBER = new Set<Edit['op']>(['step', 'move', 'remove', 'add', 'camera'])
+
 export interface Session {
   /** The newest good build's page, null until it is read. */
   readonly data: PageData | null
@@ -23,6 +26,8 @@ export interface Session {
   readonly canEdit: boolean
   /** The steps the page shows are of the file as it is now, so a step may be changed by its number. */
   readonly stepsAreFile: boolean
+  /** The file is as the page's own last write left it, so there is nothing to say of who changed it. */
+  readonly ownWrite: boolean
   /** Why there is no list to show: not built, blocked, or the last build failed. */
   readonly notBuilt: string
   tick(line: string, on: boolean): void
@@ -41,6 +46,8 @@ export function openSession(host: UiHost, item: string, changed: () => void): Se
   let said = ''
   let state: BuildState | null = null
   let stopped = false
+  /** The sha the page's own last write answered. */
+  let own: string | null = null
   let reading = 0
   let readsDone = 0
   /** The build number a read was last made for because it was newer, so that a build the page cannot read is not asked for for ever. */
@@ -118,6 +125,9 @@ export function openSession(host: UiHost, item: string, changed: () => void): Se
     get stepsAreFile() {
       return data !== null && data.stepsAreFile
     },
+    get ownWrite() {
+      return own !== null && data !== null && 'sha256' in data.source && data.source.sha256 === own
+    },
     get notBuilt() {
       if (state?.blocked) return `Not built yet: ${state.blocked}`
       // BuildState carries no verdict, so the words point to where it is.
@@ -144,8 +154,11 @@ export function openSession(host: UiHost, item: string, changed: () => void): Se
       return call<{ sha256?: string } | null>('edit', { item, was: data.source.sha256, edit }).then(
         (done) => {
           said = ''
-          // The file is now what the write made it, and the steps are of the build before: held until the next build.
-          if (data && 'sha256' in data.source && typeof done?.sha256 === 'string') data = { ...data, source: { ...data.source, sha256: done.sha256 }, stepsAreFile: false }
+          // The file is now what the write made it. A step changed by its number is no longer of the build before: held until the next build.
+          if (data && 'sha256' in data.source && typeof done?.sha256 === 'string') {
+            own = done.sha256
+            data = { ...data, source: { ...data.source, sha256: done.sha256 }, stepsAreFile: data.stepsAreFile && !BY_NUMBER.has(edit.op) }
+          }
           tell()
           if (!stopped) read()
           return true
