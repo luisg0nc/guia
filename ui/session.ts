@@ -130,8 +130,8 @@ export function openSession(host: UiHost, item: string, changed: () => void): Se
     },
     get notBuilt() {
       if (state?.blocked) return `Not built yet: ${state.blocked}`
-      // BuildState carries no verdict, so the words point to where it is.
-      if (state?.status === 'failed') return 'Not built yet. The last build failed; its words are in the build history.'
+      if (state?.failed) return `Not built yet. Build #${state.failed.number} failed: ${state.failed.verdict}`
+      if (state?.status === 'failed') return 'Not built yet. The last build failed.'
       return 'Not built yet.'
     },
     tick(line, on) {

@@ -418,8 +418,16 @@ describe('the steps view', () => {
     rig.state = { ...rig.state, status: 'idle', number: null, blocked: 'Not built: chassis has no good build yet' }
     const { el } = await mounted(rig)
     await vi.waitFor(() => expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet: Not built: chassis has no good build yet'))
-    rig.stand({ status: 'failed', number: 2, blocked: undefined })
-    expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet. The last build failed; its words are in the build history.')
+    rig.stand({ status: 'failed', number: 2, blocked: undefined, failed: { number: 2, verdict: 'booklet.json cannot be read: steps[0].title is missing' } })
+    expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet. Build #2 failed: booklet.json cannot be read: steps[0].title is missing')
+    // The failure stays while the next build is on its way, and the words follow `failed`, not the status.
+    rig.stand({ status: 'pending', number: 3 })
+    expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet. Build #2 failed: booklet.json cannot be read: steps[0].title is missing')
+    rig.stand({ status: 'idle', number: null, failed: undefined })
+    expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet.')
+    // A host that sends no `failed` for a failed status still gets a plain sentence.
+    rig.stand({ status: 'failed', number: 2, failed: undefined })
+    expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet. The last build failed.')
     rig.stand({ status: 'idle', number: null })
     expect(el.querySelector('.guia-cover')!.textContent).toBe('Not built yet.')
   })
