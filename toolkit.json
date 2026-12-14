@@ -1,0 +1,15 @@
+{
+  "id": "guia",
+  "name": "guia",
+  "version": "0.1.0",
+  "sdk": "^1.4.0",
+  "description": "A project's booklet: what to buy, order and make, and the steps to put it together",
+  "icon": { "light": "icons/guia.svg" },
+  "items": [{ "kind": "booklet", "name": "Booklet" }],
+  "dependsOn": [],
+  "main": "dist/main.js",
+  "ui": "dist/ui.js",
+  "views": [{ "id": "steps", "kind": "booklet", "name": "Booklet" }, { "id": "list", "kind": "booklet", "name": "What you need" }],
+  "panels": [],
+  "skill": "skill"
+}
