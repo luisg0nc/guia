@@ -22,6 +22,12 @@ first: the app writes to it).
 7. Ask Claude to read the booklet. It calls `guia_list` and `guia_step`, and neither ticks anything.
 8. On the Export page, make "Booklet". `booklet.html` has two pictures and the list first. `list.csv` has a row for each
    line and "in hand" follows the tick. Print the page to PDF in a browser: one step to a page.
+9. Look at "What you need" with the eye: the list's column starts at the view's left edge, with no empty strip of about
+   60 px before it (guia took its old gutter out, since MOLDA draws no tool bar over a kind that draws nothing). Check it
+   in both views, "Booklet" and "What you need", in the light and the dark theme, and see that the Select and Pin
+   buttons do not cover the list. In a copy of the project with no good build yet, break
+   `booklet.json` (`"steps": 5`) so that the first build fails: the page says "Not built yet. Build #N failed:
+   <verdict>", with the build's number and the verdict as the build gave it.
 
 ## 2. A Mac
 
@@ -37,22 +43,3 @@ written, printing to PDF, and anything on a Mac.
 
 The unit tests (`pnpm test`) cover the file's reading, the merge, the ticks, the stages, the page's edits, the page
 itself over a stand-in host, the tools, the prompt's line and the export's HTML and CSV.
-
-## Waiting on MOLDA
-
-`node scripts/community/workflows.test.mjs <this folder>`, run from MOLDA's repository, holds what every toolkit's
-workflows must be. It asks for two things that a toolkit with no engine does not have, so these tests fail here and are
-left as they are:
-
-- `macos.yml` (there is no `.github/workflows/macos.yml`, since guia installs and runs no program of its own on a Mac):
-  - macos.yml names its runner by version
-  - macos.yml has no cancel-in-progress
-  - macos.yml is not among the required checks of repos.json
-  - macos.yml starts by hand and for a pull request into main, and never by itself
-  - macos.yml runs where MOLDA's does, and is stopped after a time of its own
-  - macos.yml installs the outside programs as the manual says, tests, and runs the real script
-- The engine's tests in `ci.yml` (guia has no engine, so `ci.yml` runs no pytest):
-  - macos.yml runs the engine's tests as ci.yml does
-
-MOLDA's `repos.json` needs the entry for guia that the community scripts take, and its test needs to hold a toolkit
-with no engine as one that passes.
