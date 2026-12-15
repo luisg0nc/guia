@@ -1,7 +1,7 @@
 {
   "name": "molda-toolkit-guia",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "Apache-2.0",
   "description": "guia for MOLDA: a project's booklet of what to buy, order and make, and the steps to put it together",
   "type": "module",

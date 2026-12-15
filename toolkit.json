@@ -1,7 +1,7 @@
 {
   "id": "guia",
   "name": "guia",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "sdk": "^1.4.0",
   "description": "A project's booklet: what to buy, order and make, and the steps to put it together",
   "icon": { "light": "icons/guia.svg" },
