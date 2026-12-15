@@ -77,7 +77,7 @@ export function testHost(): TestHost {
   }
 
   const host: MainHost = {
-    toolkit: { id: 'guia', dir: join(root, 'toolkit'), version: '0.1.0' },
+    toolkit: { id: 'guia', dir: join(root, 'toolkit'), version: '0.1.1' },
     items: {
       registerKind: (kind) => void kinds.push(kind),
       get: (_project, id) => items.get(id) ?? null,

@@ -101,7 +101,7 @@ export function uiRig() {
     of: (op: string): any[] => calls.filter(([name]) => name === op).map(([, body]) => body)
   }
   rig.host = {
-    toolkit: { id: 'guia', version: '0.1.0' },
+    toolkit: { id: 'guia', version: '0.1.1' },
     call: (op: string, body?: unknown) => {
       calls.push([op, structuredClone(body)])
       const handler = rig.handlers[op]
