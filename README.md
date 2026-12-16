@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icons/guia.svg" alt="The guia logo: an open booklet with a yellow corner turned up" width="96" height="96">
+  <img src="icons/guia.svg" alt="The guia logo: a white open booklet on a graphite tile" width="96" height="96">
 </p>
 
 <h1 align="center">guia</h1>
